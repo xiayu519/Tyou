@@ -503,9 +503,9 @@ if (this._shop) {
 }
 ```
 
-如果资源名和类名不一致，可使用 `loadWidgetAsync(WidgetShop, "assetName", parentNode, data)`。父 UI 释放时会统一释放它拥有的子 Widget。
+如果资源名和类名不一致，可使用 `loadWidgetAsync(WidgetShop, "assetName", parentNode, data)`。父 UI 释放时会统一释放它拥有的子 Widget；可复用父 Widget 回收时也会按后代优先顺序递归回收 owned 子 Widget，但保留实例、节点和绑定供下一次刷新使用。
 
-列表 item 是特殊 Widget：它由 `m_item` 生成，类名以 `Item` 开头，并由 `ListView` 按滚动复用生命周期调用 `onRefresh()` / `onRecycle()` / `release()`；普通动态 Widget 默认不生成空的 `onRecycle()`。
+列表 item 是特殊 Widget：它由 `m_item` 生成，类名以 `Item` 开头，并由 `ListView` 按滚动复用生命周期调用 `onRefresh()` / `onRecycle()` / `release()`；普通动态 Widget 默认不生成空的 `onRecycle()`，嵌套到可回收 owner 且有业务状态需要清理时应显式实现。
 
 #### 为什么 UIName 和 UIImportAll 必须分开？
 
@@ -635,7 +635,7 @@ await this.loadSpineAsync(this._spine, "hero_spine");
 await this.loadSpineEffectAsync(this._spine, "skill_effect");
 ```
 
-这些 helper 会把资源登记到当前 `UIBase/UIWidget` owner 上。列表 item 复用、回收到池、列表销毁或父 UI 关闭时，已登记资源会按引用计数调用 `tyou.res.decRef`；异步请求晚到时会校验 owner epoch，旧 index 的图片或 Spine 不会覆盖新 index，也不会留在已回收的 item 上。
+这些 helper 会把资源登记到当前 `UIBase/UIWidget` owner 上。列表 item 及其 owned 子 Widget 复用、回收到池、列表销毁或父 UI 关闭时，已登记资源会按各自 owner 的引用计数调用 `tyou.res.decRef`；异步请求晚到时会校验 owner epoch 和活跃状态，旧 index 的图片或 Spine 不会覆盖新 index，也不会留在已回收的 Widget 上。
 
 ### Tip 提示 & MessageBox
 

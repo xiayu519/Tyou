@@ -56,8 +56,10 @@
 - 列表 item 由 `ListView.setItemWidget(ItemClass, owner)` 注册后自动创建和刷新。
 - 父 UI 扫描绑定节点时遇到 `m_item` 边界会停止递归，避免父脚本绑定列表 item 内部节点。
 - `UIWidget.recycle()` 会释放当前动态资源但保留节点绑定和事件，用于列表 item 高频复用。
+- 可回收 `UIWidget` 拥有子 Widget 时，父 Widget 会按“后代优先、父级最后”的顺序递归 recycle；父子注册关系和节点保持不变，下次租借由父 Widget 按新数据显式 refresh 需要继续工作的子 Widget。
+- 同一有效租约只执行一次 recycle；进入回收态后不再 update，也不接受新的 owner 动态资源，直到下一次 `refresh()`。
 - `UIWidget.release()` 会释放子 widget、事件、动态资源和节点引用，父 UI 关闭时会自动释放持有的子 widget。
-- 普通动态 Widget prefab 默认只需要 `onCreate/onRefresh/onClosed`；`onRecycle` 主要给列表 item 或开发者手动池化的 widget 使用，生成普通 Widget prefab 脚本时不生成空 override。
+- 普通动态 Widget prefab 默认只需要 `onCreate/onRefresh/onClosed`；`onRecycle` 主要给列表 item、嵌套在可回收 owner 下或开发者手动池化的 widget 使用，生成普通 Widget prefab 脚本时不生成空 override，需要清理业务状态时由开发者显式实现。
 - Widget 内动态 Spine 使用 `this.loadSpineAsync()` / `this.loadSpineEffectAsync()`，不要在可复用 item 中直接调用 `tyou.res.loadSpineAsync()`。
 - `ui/widget/WidgetImportAll.ts` 由生成器维护，并通过 `UIImportAll.ts` side-effect 引入；Widget 脚本不导入 `UIName` 或父 UI，避免循环依赖并防止小游戏 Tree Shaking 剔除。
 

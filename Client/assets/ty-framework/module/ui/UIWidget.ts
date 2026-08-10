@@ -61,13 +61,27 @@ export class UIWidget extends UIBase {
     }
 
     public recycle(...args: any[]): void {
-        if (this.isDestroyed) {
+        if (this.isDestroyed || !this.isPrepare) {
             return;
         }
 
+        this.isPrepare = false;
         this.setOwnerUserDatas(args);
-        this.onRecycle();
-        this.recycleOwnerResources();
+        try {
+            this.recycleChildWidgets();
+            try {
+                this.onRecycle();
+            } catch (error) {
+                console.error(`[UIWidget] ${this.widgetName || this.constructor.name} onRecycle failed`, error);
+            }
+        } finally {
+            try {
+                this.recycleOwnerResources();
+            } finally {
+                this.clearOwnerUserDatas();
+                this.isPrepare = false;
+            }
+        }
     }
 
     public release(): void {

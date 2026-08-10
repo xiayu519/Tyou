@@ -64,7 +64,7 @@ await tyou.res.loadAssetAsync({
 - Prefab 实例：`loadGameObjectAsync` 会添加 `ResourceHolder`。
 - Pool 节点池：`NodePool` 持有 Prefab 时必须由 Pool 生命周期管理，池销毁时通过 `tyou.res.decRef(prefab)` 配对释放；业务只归还节点，不手动释放池持有的 Prefab。
 - UI 动态资源：用 `UIBase.addAutoReleaseAsset(asset)`，窗口关闭时 `decRef`。
-- UIWidget 动态资源：用 `UIBase`/`UIWidget` 的资源 helper；列表 item 复用时会在 `UIWidget.recycle()` 中释放当前 item 动态资源，窗口关闭时会在 `release()` 中释放。
+- UIWidget 动态资源：用 `UIBase`/`UIWidget` 的资源 helper；列表 item 复用时会在 `UIWidget.recycle()` 中释放当前 item 及其 owned 子 Widget 的动态资源，窗口关闭时会在 `release()` 中释放。
 - UIWidget Prefab：`UIBase.loadWidgetAsync()` 加载的 prefab 节点归 Widget 托管；`UIWidget.release()` 会销毁该节点，Prefab 引用由节点上的 `ResourceHolder` 按资源生命周期释放。
 - 配表加载后会对 `BufferAsset` 调用 `tyou.res.decRef(cfg)`。
 - 远程图片：`setRemoteSpriteAsync` 通过 `setSpriteAsync({ url })` 生成托管 `SpriteFrame`，成功赋值后由 UI 自动释放集合负责 `decRef`。
@@ -88,7 +88,7 @@ await tyou.res.loadAssetAsync({
 
 `ManagedAssetLoader` 合并同一资源的并发请求时，会隔离每个调用方的 progress/onComplete 回调异常；单个回调抛错只记录错误，不会阻断其他调用方，也不会让对应 Promise 永久等待。缓存命中和取消中的完成回调遵循相同规则。
 
-`UIBase.setSpriteAsync()` / `setRemoteSpriteAsync()` 还会传入 owner epoch。若 `UIWidget` 已经 recycle/release，即使 Sprite 节点仍然有效，旧请求晚到也不会赋值到新 index，已加载资源会走 `tyou.res.decRef`。
+`UIBase.setSpriteAsync()` / `setRemoteSpriteAsync()` 还会传入 owner epoch。若当前 Widget 或其可回收父 Widget 已经触发级联 recycle/release，即使 Sprite 节点仍然有效，旧请求晚到也不会赋值到新 index，已加载资源会走 `tyou.res.decRef`。回收态 owner 不能登记新的动态资源，必须等下一次 `refresh()` 开始新租约。
 `UIBase.loadSpineAsync()` / `loadSpineEffectAsync()` 同样使用 owner epoch 和目标请求序号；旧 Spine 请求晚到或同一 Skeleton 已有更新请求时，不会覆盖新内容，并会释放晚到的 `sp.SkeletonData`。
 
 不要把 `releaseAll()` 当作业务生命周期的替代品。`releaseAll()` 用于清理资源模块的托管缓存和取消匹配的 in-flight 请求；正常 UI/Scene/Prefab 生命周期仍应靠自动释放容器或明确 `decRef` 配对。

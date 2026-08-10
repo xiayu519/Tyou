@@ -164,7 +164,7 @@ export class UIBase {
             return false;
         }
 
-        if (this._isReleased) {
+        if (this._isReleased || !this.isPrepare) {
             tyou.res.decRef(asset);
             return false;
         }
@@ -477,12 +477,39 @@ export class UIBase {
         this.unLoadRes();
     }
 
+    protected recycleChildWidgets(): void {
+        if (this._childWidgets.size === 0) {
+            return;
+        }
+
+        const widgets = Array.from(this._childWidgets.keys());
+        widgets.forEach(widget => {
+            if (!widget || typeof widget.recycle !== "function") {
+                return;
+            }
+
+            const userDatas = Array.isArray(widget.userDatas)
+                ? Array.from(widget.userDatas)
+                : [];
+            try {
+                widget.recycle(...userDatas);
+            } catch (error) {
+                console.error(`[UIBase] Child widget recycle failed in ${this.getUIDebugName()}`, error);
+            }
+        });
+    }
+
+    protected clearOwnerUserDatas(): void {
+        this._userDatas.length = 0;
+    }
+
     protected captureOwnerEpoch(): number {
         return this._ownerEpoch;
     }
 
     public isOwnerEpochValid(ownerEpoch: number): boolean {
         return !this._isReleased
+            && this.isPrepare
             && this._ownerEpoch === ownerEpoch
             && !!this.node
             && this.node.isValid;
