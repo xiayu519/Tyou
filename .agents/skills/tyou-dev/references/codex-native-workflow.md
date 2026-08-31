@@ -44,6 +44,7 @@ Skill 初始只暴露 `name`、`description` 和路径，命中后才加载完�
 - Prefab/Scene/meta/asset-index：使用 `cocos-asset-json` 做结构与引用检查。
 - Luban/本地化：修改源 Excel/Defines，执行对应生成与校验。
 - 工作流：routing eval 检查模式、技能和确认状态；outcome eval 在隔离 fixture 中检查只读授权、是否多问、有限 fallback、文件结果和停止行为。默认运行 smoke；只有发布工作流、修改完整矩阵或开发者明确要求时运行 full。
+- Project Knowledge frontmatter：运行 `tests/check-project-knowledge.test.ps1` 验证 Windows CRLF，并由 `validate-task.ps1` 在 checker 或测试变化时自动触发。
 - 所有修改：至少运行 `git diff --check`，并只验证本次明确文件与受影响模块。
 
 结构性检查只能证明入口和元数据一致；routing eval 只能证明分类输出符合预期；outcome eval 是小型行为回归，也不能替代真实业务任务的目标验证。

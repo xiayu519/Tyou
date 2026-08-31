@@ -43,6 +43,7 @@ Direct、Planned、Deep 是 Tyou 风险标签，不是官方 Plan mode。详细�
 | `sdd-explore` | 只读需求澄清、方案对比、Change Contract 和 Re-alignment |
 | `skill-creator` | 创建或修改 `SKILL.md` / `agents/openai.yaml`，并执行官方 skill 校验 |
 | `game-asset-pipeline` | 纯 Codex imagegen + 本地脚本生成、处理、验证和接入游戏图片素材 |
+| `optimize-minigame-packages` | 分析和优化小游戏首包、分包、Asset Bundle 与渐进加载 |
 | `tyou-dev` | Tyou/Cocos 客户端开发总入口 |
 | `creator-extension-dev` | Creator extension 源码、contributions、build/test |
 | `cocos-asset-json` | Prefab/Scene/meta/asset-index/SpriteAtlas 解析 |
@@ -60,6 +61,9 @@ Direct、Planned、Deep 是 Tyou 风险标签，不是官方 Plan mode。详细�
 - 5.6 outcome smoke：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-outcome-evals.ps1 -Reasoning high`
 - 最难代表用例的 `max` eval：对上述 runner 显式传入 `-Reasoning max -Case <id>`，不把 `max` 设为日常默认。
 - Cocos iterable spread：`node .agents/skills/tyou-dev/scripts/check-cocos-iterable-spread.mjs <files>`
+- Project Knowledge CRLF 回归：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1`
+- 小游戏包体分析：`node .agents/skills/optimize-minigame-packages/scripts/analyze-package-size.mjs <build-dir> [--main-limit-mb <n> --subpackage-limit-mb <n> --total-limit-mb <n>]`
+- 小游戏分包布局：`node .agents/skills/optimize-minigame-packages/scripts/validate-bundle-layout.mjs <build-dir> [--asset-index <asset-index.json>]`
 - Wiki 扫描：`powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-sync.ps1 scan`
 
 `check-change-boundary.ps1` 只检查调用方明确列出的本任务文件是否位于声明的路径边界，并将生成文件单独列示；它不扫描或归因用户其他脏工作区，也不按文件数量授权。公共契约、用户行为和架构变化仍需由 Change Contract 与 review 判断。

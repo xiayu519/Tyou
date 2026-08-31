@@ -46,7 +46,7 @@ foreach ($file in $entries) {
     }
     $values = @{}
     foreach ($field in @("type", "description", "status", "last_verified", "source")) {
-        $match = [regex]::Match($frontmatter.Groups[1].Value, "(?m)^${field}:\s*([^\r\n]+)$")
+        $match = [regex]::Match($frontmatter.Groups[1].Value, "(?m)^${field}:[ \t]*([^\r\n]+)\r?$")
         if (-not $match.Success) {
             $errors.Add("missing ${field}: $relative")
         } else {

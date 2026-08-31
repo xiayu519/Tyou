@@ -152,6 +152,16 @@ if (@($relativeFiles | Where-Object { $_ -in $boundaryTestInputs }).Count -gt 0)
     }
 }
 
+$knowledgeTestInputs = @(
+    ".agents/skills/tyou-dev/scripts/check-project-knowledge.ps1",
+    ".agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1"
+)
+if (@($relativeFiles | Where-Object { $_ -in $knowledgeTestInputs }).Count -gt 0) {
+    Invoke-Validation "Project Knowledge checker tests" {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1"
+    }
+}
+
 $wikiPatterns = @(
     "^AGENTS\.md$",
     "/AGENTS\.override\.md$",

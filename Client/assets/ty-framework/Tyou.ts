@@ -8,12 +8,14 @@ import {LocalizationModule} from "./module/localization/LocalizationModule";
 import {ResourceModule} from "./module/loader/ResourceModule";
 import {PoolModule} from "./module/pool/PoolModule";
 import {SceneModule} from "./module/scene/SceneModule";
+import {SdkModule} from "./module/sdk/SdkModule";
 import {StorageModule} from "./module/storage/StorageModule";
 import {TableModule} from "./module/table/TableModule";
 import type {TableLoadProgress} from "./module/table/TableModule";
 import {TimerModule} from "./module/timer/TimerModule";
 import {UIModule} from "./module/ui/UIModule";
 import {UpdateModule} from "./module/update/UpdateModule";
+import {ViewportModule} from "./module/viewport/ViewportModule";
 import {GameWorld} from "./module/world/GameWorld";
 import {ecs} from "./core/ecs/ECS";
 
@@ -26,11 +28,13 @@ class Tyou {
     timer: TimerModule = new TimerModule();
     fsm: FSMModule = new FSMModule();
     storage: StorageModule = new StorageModule();
+    sdk: SdkModule = new SdkModule();
     http: HttpModule = new HttpModule();
     i18n: LocalizationModule = new LocalizationModule();
     ecs: ECSRootSystem = new ecs.RootSystem();
     //除非用到component里面的特性 只需要一个update话 没必要继承它
     update: UpdateModule = new UpdateModule();
+    viewport: ViewportModule = new ViewportModule();
     pool: PoolModule;
     audio: AudioModule;
     scene: SceneModule;
@@ -59,6 +63,8 @@ class Tyou {
         this.audio.onCreate();
         this.scene.onCreate();
         this.storage.onCreate();
+        this.sdk.onCreate();
+        this.viewport.onCreate();
         await this.ui.onCreate();
     }
 
@@ -85,11 +91,13 @@ class Tyou {
 
     public onDestroy(): void {
         this.ui.onDestroy();
+        this.viewport.onDestroy();
         this.audio.onDestroy();
         this.scene.onDestroy();
         this.pool.onDestroy();
         this.table.onDestroy();
         this.http.onDestroy();
+        this.sdk.onDestroy();
         this.storage.onDestroy();
         this.i18n.onDestroy();
         this.update.onDestroy();

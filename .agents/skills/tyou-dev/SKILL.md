@@ -26,6 +26,8 @@ description: Tyou Cocos Creator 3.8.7 + TypeScript 客户端开发总入口。�
 | 任务 | 必读 | 需要时再读 |
 | --- | --- | --- |
 | 架构/模块 API | `references/architecture.md` 或 `references/modules.md` | 对应源码 |
+| 小游戏 SDK/平台登录/激励视频 | `references/sdk-platform.md` | 对应平台官方文档 |
+| 屏幕/安全区/响应式 UI | `references/viewport-layout.md` | `references/ui-lifecycle.md` |
 | UI 开发/生命周期/命名 | `references/ui-lifecycle.md` | `references/ui-patterns.md`, `references/naming-rules.md` |
 | 资源/索引/引用计数 | `references/resource-api.md` | `references/troubleshooting.md` |
 | 对象池/池化节点回收 | `references/pool-api.md` | `references/resource-api.md`, `references/prefab-workflow.md` |
@@ -38,7 +40,8 @@ description: Tyou Cocos Creator 3.8.7 + TypeScript 客户端开发总入口。�
 | Creator 编辑器扩展 | `.agents/skills/creator-extension-dev/SKILL.md` | 目标扩展源码与 `package.json` |
 | PSD 到 UI 的使用流程 | `references/psd2ui-workflow.md` | `references/ui-patterns.md` |
 | 事件系统 | `references/event-system.md` | `references/modules.md` |
-| 战斗/ECS/小游戏性能 | `references/battle-design.md` | `references/modules.md` |
+| 战斗/ECS/小游戏运行时性能 | `references/battle-design.md` | `references/modules.md` |
+| 小游戏首包/分包/Bundle 优化 | `.agents/skills/optimize-minigame-packages/SKILL.md` | `cocos-asset-json` |
 | Cocos TypeScript 规范 | `references/typescript-code-style.md` | 本次运行时源码；Web 专项再查最终构建产物 |
 | Codex 工作流与 Project Knowledge | `references/codex-native-workflow.md` 或 `references/memory-workflow.md` | `.codex/memory/INDEX.md` |
 | 需求/方案/颗粒度/范围对齐 | `.agents/skills/sdd-explore/SKILL.md` | `sdd-explore/references/alignment-contract.md` |

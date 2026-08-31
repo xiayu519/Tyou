@@ -30,11 +30,12 @@
 `Client/assets/ty-framework/Tyou.ts`
 
 - 初始化全局 `globalThis.tyou = new Tyou()`。
-- 基础模块先实例化：`res/event/timer/fsm/storage/http/i18n/ecs/update`。
+- 基础模块先实例化：`res/event/timer/fsm/storage/sdk/http/i18n/ecs/update/viewport`。
 - 依赖其他模块的后加载模块在 `onLoad()` 创建：`pool/audio/scene/ui/table/game`。
 - 启动阶段通过 `tyou.loadTablesAsync()` 加载 Luban 配表；成功后由 `Tyou` 编排刷新 `tyou.i18n`，`TableModule` 不直接依赖多语言或 Loading UI。
 - `onLoad()` 要求场景中存在 `GameRoot`，缺失时抛出明确错误。
-- `UIModule.onCreate()` 要求存在 `UICanvas`、`UICanvas/UICamera`，且 `UICamera` 节点带 `Camera` 组件。
+- `ViewportModule.onCreate()` 先建立可视区/安全区快照，再由 `UIModule` 订阅变化。
+- `UIModule.onCreate()` 要求存在 `UICanvas`、`UICanvas/UICamera` 和 `UICanvas/UIContent`；`UICamera` 必须带 `Camera`，`UIContent` 必须由 Scene 静态声明。
 
 ## 依赖方向
 

@@ -17,6 +17,8 @@
 | ECS | ECS 根系统 | `tyou.ecs` |
 | HTTP | HTTP 请求、query 参数编码 | `tyou.http` |
 | 存储 | 本地持久化、安全解析、时间作用域数据 | `tyou.storage` |
+| 小游戏 SDK | 微信/抖音平台识别、登录、激励视频 | `tyou.sdk` |
+| 屏幕环境 | 可视区、安全区、方向、宽度档位和变化通知 | `tyou.viewport` |
 | 配表 | Luban 二进制表 | `tyou.table` |
 | 多语言 | Luban 文本表、切语言、格式化文本 | `tyou.i18n` |
 | Update | 快照式 Update 回调管理 | `tyou.update` |
@@ -58,6 +60,8 @@ tyou.i18n.get("common_ok");
 AudioSource 池、AudioClip 引用、BGM 切换和销毁顺序见 `audio-lifecycle.md`。
 
 HTTP 请求、小游戏平台 request/WebSocket 适配、错误事件、abort 和网络节点生命周期见 `network-http.md`。
+小游戏平台识别、登录、激励视频配置、并发和销毁契约见 `sdk-platform.md`。
+可视区、安全区、响应式档位和 UI 变化通知见 `viewport-layout.md`。
 Scene / Table / Localization 启动顺序与依赖方向见 `startup-chain.md`。
 FSM 异步切换串行化、reset/destroy 生命周期和快照 update 契约见 `fsm-lifecycle.md`。
 

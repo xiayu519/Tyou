@@ -1,4 +1,4 @@
-import {Camera, find, Node, Widget} from "cc";
+import {Camera, find, Node} from "cc";
 import List from "../../core/collections/List";
 import {GameEvent} from "../../core/GameEvent";
 import {Module} from "../Module";
@@ -7,6 +7,7 @@ import {TipManager} from "./TipManager";
 import {UIRegistry} from "./UIRegistry";
 import {UIWindow} from "./UIWindow";
 import {IWindowAttribute, UILayer} from "./WindowAttribute";
+import type {IViewportSnapshot} from "../viewport/ViewportModule";
 
 interface IWindowLoadingRecord {
     window: UIWindow;
@@ -73,6 +74,7 @@ export class UIModule extends Module {
         this._blurBg.setOnClick(() => {
             this.tryCloseTopWindowByBg();
         });
+        tyou.viewport.onChanged(this.onViewportChanged, this);
     }
 
     public get UICamera() {
@@ -90,19 +92,9 @@ export class UIModule extends Module {
             return;
         }
 
-        let uiContent = find("UIContent", this._uiRoot) as Node;
+        const uiContent = find("UIContent", this._uiRoot) as Node;
         if (!uiContent || !uiContent.isValid) {
-            uiContent = new Node("UIContent");
-            this._uiRoot.addChild(uiContent);
-            const widget = uiContent.addComponent(Widget);
-            widget.isAlignLeft = true;
-            widget.isAlignRight = true;
-            widget.isAlignTop = true;
-            widget.isAlignBottom = true;
-            widget.left = 0;
-            widget.right = 0;
-            widget.top = 0;
-            widget.bottom = 0;
+            throw new Error('[UIModule] Missing required scene node: UICanvas/UIContent');
         }
         this._uiContent = uiContent;
 
@@ -372,11 +364,17 @@ export class UIModule extends Module {
     }
 
     onDestroy() {
+        tyou.viewport.offChanged(this.onViewportChanged, this);
         // 清理资源
         this.closeAll(true);
         this._tipManager.onDestroy();
         this._blurBg?.destroy();
         this._blurBg = null;
+    }
+
+    private onViewportChanged(snapshot: IViewportSnapshot): void {
+        const windows = Array.from(this._windowInstances.values());
+        windows.forEach((window) => window.baseViewportChanged(snapshot));
     }
 
     private async loadWindowRecord(type: string, windowName: string, record: IWindowLoadingRecord): Promise<UIWindow | null> {

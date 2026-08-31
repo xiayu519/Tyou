@@ -81,3 +81,5 @@ this.hide();
 - `this.get("xxx")` 保持按节点名取第一个绑定节点；如果绑定节点重名，运行时会输出包含完整路径的 warning。确实需要重名时用 `getAll(name)` 或 `getByPath(path)`，强约束节点存在时用 `getRequired(name)`。
 - 非全屏弹窗默认会显示共享模糊背景；需要“仍是弹窗但不模糊背景”时，在 `@UIDecorator` 中配置 `fullScreen: false, blurBackground: false`。该窗口不会使用共享模糊背景承接点击关闭；如仍需要点外部关闭，应在 Prefab 内提供自己的遮罩或按钮节点。
 - 模糊背景按当前最上层、未隐藏、已准备、非全屏且 `blurBackground: true` 的窗口刷新；快速 show/hide/close 时旧刷新不会覆盖新栈状态。
+- 启动 Scene 必须静态声明 `UICanvas/UIContent` 及其 `UITransform`、四边贴合 `Widget`；`UIModule` 不在运行时创建必需 UI 节点或组件。
+- 响应式窗口覆盖 `onViewportChanged(snapshot)`；该钩子只处理屏幕环境变化，不复用 `onRefresh()`。完整快照和订阅语义见 `viewport-layout.md`。

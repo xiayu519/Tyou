@@ -21,7 +21,7 @@
 ## 代码优先与技能路由
 
 1. 优先用 `rg` 定位源码；不可用时用 VS Code `grep_search` 或 PowerShell `Select-String`。
-2. 需求澄清、方案对比、颗粒度或改动范围对齐使用 `sdd-explore`；创建或修改 `SKILL.md` / `agents/openai.yaml` 使用 `skill-creator`；Tyou/Cocos 客户端任务使用 `tyou-dev`；Creator 扩展使用 `creator-extension-dev`；Prefab/Scene/meta/asset-index 使用 `cocos-asset-json`；Luban 与本地化使用对应专用 skill；Wiki 查询和同步分别使用 `wiki-query`、`wiki-sync`。
+2. 需求澄清、方案对比、颗粒度或改动范围对齐使用 `sdd-explore`；创建或修改 `SKILL.md` / `agents/openai.yaml` 使用 `skill-creator`；Tyou/Cocos 客户端任务使用 `tyou-dev`；小游戏首包、分包与 Bundle 优化使用 `optimize-minigame-packages`；Creator 扩展使用 `creator-extension-dev`；Prefab/Scene/meta/asset-index 使用 `cocos-asset-json`；Luban 与本地化使用对应专用 skill；Wiki 查询和同步分别使用 `wiki-query`、`wiki-sync`。
 3. 修改生成链路前先找到源文件、生成器和确定性验证入口；不要直接修补生成产物来掩盖源问题。
 4. 可复发问题、长期决策、明确用户反馈，或包含 Tyou 特有取舍且无法由稳定 topic reference 替代的外部参考，才写入 `.codex/memory/` Project Knowledge；临时进度、链接清单、聊天流水和可从源码重建的事实不写入。官方 Codex Memories 由产品自身管理，不在仓库内手工维护。
 

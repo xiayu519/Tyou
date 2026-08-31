@@ -31,6 +31,8 @@ Tyou 是面向 Cocos Creator 3.8.7 的 TypeScript 客户端框架，围绕 Cocos
 - **网络模块** — 多通道 WebSocket，心跳、断线重连、Protobuf/JSON/Pako 协议
 - **音频模块** — 对象池 + 优先级抢占
 - **配置表** — Luban 二进制格式，工具一键生成
+- **小游戏 SDK** — 微信/抖音平台识别、登录与激励视频通用适配，不耦合奖励业务
+- **屏幕环境** — 可视区、安全区、横竖屏与响应式宽度档位统一快照
 
 ## 快速开始
 
@@ -61,10 +63,12 @@ tyou.fsm      // 状态机模块
 tyou.ecs      // ECS系统
 tyou.http     // HTTP模块
 tyou.storage  // 持久化存储
+tyou.sdk      // 小游戏平台能力（登录、激励视频）
 tyou.table    // 配置表模块
 tyou.i18n     // 多语言模块
 tyou.update   // Update回调管理
 tyou.game     // GameWorld（服务器时间同步等）
+tyou.viewport // 可视区、安全区与响应式变化
 ```
 
 此外还有全局日志工具（无需通过 `tyou` 访问）：
@@ -1547,11 +1551,11 @@ Log.setTags(LogType.Net | LogType.Model | LogType.Business | LogType.View | LogT
 ### 初始化阶段
 
 ```
-Tyou 构造函数 → 创建 res, event, timer, fsm, storage, http, i18n, ecs, update
+Tyou 构造函数 → 创建 res, event, timer, fsm, storage, sdk, http, i18n, ecs, update, viewport
     ↓
 onLoad() → 创建 pool, audio, scene, ui, table; 挂载 GameWorld 组件
     ↓
-onCreate() → 依次调用 pool, res, audio, scene, storage, ui 的 onCreate()
+onCreate() → 依次调用 pool, res, audio, scene, storage, sdk, viewport, ui 的 onCreate()
     ↓
 appStart() → tyou.loadTablesAsync() 加载 Luban 配表并刷新 i18n
 ```
@@ -1561,6 +1565,7 @@ appStart() → tyou.loadTablesAsync() 加载 Luban 配表并刷新 i18n
 - `GameRoot` 必须存在；缺失时 `Tyou.onLoad()` 会抛出明确错误。
 - `UICanvas` 必须存在；缺失时 `UIModule.onCreate()` 会抛出明确错误。
 - `UICanvas/UICamera` 必须存在并挂载 `Camera` 组件；缺失时 UI 初始化会抛出明确错误。
+- `UICanvas/UIContent` 必须在 Scene 中静态声明并挂载 `UITransform`、四边贴合 `Widget`；框架不会在运行时补建。
 
 ### 每帧更新顺序
 
@@ -1599,6 +1604,8 @@ Client/
 │   │   │   ├── storage/           # 存储模块
 │   │   │   ├── table/             # 配置表模块
 │   │   │   ├── localization/      # 多语言模块
+│   │   │   ├── sdk/               # 小游戏平台 SDK 适配
+│   │   │   ├── viewport/          # 屏幕环境与安全区
 │   │   │   ├── update/            # Update 管理
 │   │   │   └── world/             # GameWorld
 │   │   └── Tyou.ts                # 框架入口 & 全局单例

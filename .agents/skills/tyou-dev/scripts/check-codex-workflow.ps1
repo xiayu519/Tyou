@@ -114,6 +114,7 @@ $requiredSddPaths = @(
     ".agents/skills/sdd-explore/references/alignment-contract.md",
     ".agents/skills/tyou-dev/scripts/check-change-boundary.ps1",
     ".agents/skills/tyou-dev/scripts/check-project-knowledge.ps1",
+    ".agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1",
     ".agents/skills/tyou-dev/evals/run-codex-routing-evals.ps1",
     ".agents/skills/tyou-dev/evals/run-codex-outcome-evals.ps1"
 )
@@ -230,7 +231,7 @@ if (Test-Path -LiteralPath $evalPath -PathType Leaf) {
         $evalConfig = Get-Content -LiteralPath $evalPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $caseIds = @($evalConfig.cases.id)
         $smokeIds = @($evalConfig.smoke_cases)
-        $requiredCases = @("shader-dissolve-feature", "project-knowledge-record", "nested-framework-override", "nested-extension-override", "workflow-doc-mechanical-sync", "localization-table-only", "fully-specified-ui-direct")
+        $requiredCases = @("shader-dissolve-feature", "project-knowledge-record", "nested-framework-override", "nested-extension-override", "workflow-doc-mechanical-sync", "localization-table-only", "fully-specified-ui-direct", "minigame-package-analysis")
         $requiredOutcomeCases = @("readonly-review-no-write", "direct-exact-fix", "complete-contract-no-reconfirm", "ambiguous-design-asks-material-questions", "approved-deep-implements", "empty-search-finite-fallback", "completion-stops-at-scope")
         $missingCases = @($requiredCases | Where-Object { $_ -notin $caseIds })
         $outcomeCaseIds = @($evalConfig.outcome_cases.id)

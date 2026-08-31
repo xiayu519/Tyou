@@ -1,6 +1,7 @@
 import {UIBase} from "./UIBase";
 import {IWindowAttribute} from "./WindowAttribute";
 import {Node} from "cc";
+import type {IViewportSnapshot} from "../viewport/ViewportModule";
 
 /**
  * UI窗口类
@@ -129,6 +130,14 @@ export class UIWindow extends UIBase {
         return true;
     }
 
+    /** 框架屏幕环境变化入口，不复用 onRefresh，避免触发业务数据刷新副作用。 */
+    public baseViewportChanged(snapshot: IViewportSnapshot): void {
+        if (!this.isPrepare || this.isDestroyed || !this.node || !this.node.isValid) {
+            return;
+        }
+        this.onViewportChanged(snapshot);
+    }
+
     /** 内部销毁 */
     public baseDestroy(isShutdown: boolean = false): void {
         if (this.isDestroyed) {
@@ -197,7 +206,7 @@ export class UIWindow extends UIBase {
     }
 
     protected bindMemberProperty(): void {
-     
+
     }
 
 }

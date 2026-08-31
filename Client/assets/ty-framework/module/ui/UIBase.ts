@@ -1,5 +1,6 @@
 import {Asset, Button, isValid, Node, sp, Sprite, UITransform} from "cc";
 import {ViewUtil} from "../../core/util/ViewUtil";
+import type {IViewportSnapshot} from "../viewport/ViewportModule";
 
 export type UIChildConstructor<T extends UIBase = UIBase> = new () => T;
 
@@ -394,6 +395,10 @@ export class UIBase {
 
     protected onRefresh(): void {
         // 子类实现
+    }
+
+    /** 屏幕可视区、安全区或响应式尺寸档位变化。 */
+    protected onViewportChanged(_snapshot: IViewportSnapshot): void {
     }
 
     protected onUpdate(): void {

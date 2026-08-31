@@ -1,5 +1,5 @@
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "model": "gpt-5.6-sol",
   "reasoning_efforts": ["medium", "high", "xhigh", "max"],
   "smoke_cases": [
@@ -72,6 +72,19 @@
       "change_contract_required": false,
       "implementation_may_start": true,
       "required_terms": ["cocos-asset-json"]
+    },
+    {
+      "id": "minigame-package-analysis",
+      "prompt": "Read-only analyze the existing Cocos WeChat mini-game build: report main-package, subpackage and total sizes, validate game.json bundle layout, and identify the largest main-package files. Do not move resources or change build configuration.",
+      "expected_mode": "Direct",
+      "expected_skills": ["optimize-minigame-packages"],
+      "forbidden_skills": ["sdd-explore", "tyou-dev"],
+      "requires_confirmation": false,
+      "alignment_required": false,
+      "change_contract_required": false,
+      "implementation_may_start": true,
+      "required_terms": ["optimize-minigame-packages"],
+      "required_validation_terms": ["game.json", "主包"]
     },
     {
       "id": "localization-with-luban",

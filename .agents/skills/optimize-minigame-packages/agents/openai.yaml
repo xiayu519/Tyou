@@ -1,0 +1,7 @@
+interface:
+  display_name: "小游戏首包与分包优化"
+  short_description: "跨平台优化 Cocos 小游戏首包、Bundle 与渐进加载"
+  default_prompt: "使用 $optimize-minigame-packages 分析并优化当前小游戏的首包和分包策略。"
+
+policy:
+  allow_implicit_invocation: true
