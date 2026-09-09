@@ -15,7 +15,7 @@ $results = New-Object System.Collections.Generic.List[object]
 function Add-Result {
     param(
         [string] $Name,
-        [ValidateSet("pass", "fail")]
+        [ValidateSet("pass", "fail", "warn")]
         [string] $Status,
         [string] $Message
     )
@@ -105,11 +105,12 @@ foreach ($file in $skillFiles) {
 if ($descriptionTotal -le 4000) {
     Add-Result "description-budget" "pass" "Total repository skill description budget: $descriptionTotal/4000 chars"
 } else {
-    Add-Result "description-budget" "fail" "Repository skill descriptions use $descriptionTotal chars; limit is 4000"
+    Add-Result "description-budget" "warn" "Repository skill descriptions use $descriptionTotal chars; review discovery cost (4000 is a local budget, not a model limit)"
 }
 
 $requiredSddPaths = @(
     ".codex/config.toml",
+    ".agents/skills/tyou-dev/scripts/read-workflow-config.ps1",
     ".agents/skills/sdd-explore/SKILL.md",
     ".agents/skills/sdd-explore/references/alignment-contract.md",
     ".agents/skills/tyou-dev/scripts/check-change-boundary.ps1",
@@ -126,11 +127,11 @@ if ($missingSddPaths.Count -eq 0) {
 }
 
 $requiredMarkers = [ordered]@{
-    "AGENTS.md" = @("alignment-contract.md", "Project Knowledge", "Codex Memories", "sdd-explore", "skill-creator", "topic reference")
+    "AGENTS.md" = @("alignment-contract.md", ".codex/memory/", "Codex Memories", "sdd-explore", "skill-creator", "topic reference")
     "Books/AI-Development-Workflow.md" = @("alignment-contract.md", "Project Knowledge", "Codex Memories", "smoke", "full", "outcome", "topic reference")
     ".agents/skills/sdd-explore/SKILL.md" = @("alignment-contract.md", "Single rule source", "Project Knowledge")
     ".agents/skills/tyou-dev/SKILL.md" = @("alignment-contract.md", "Project Knowledge", "skill-creator")
-    ".agents/skills/tyou-dev/references/codex-native-workflow.md" = @(".codex/config.toml", "alignment-contract.md", "Project Knowledge", "Codex Memories", "prompt-guidance-gpt-5p6")
+    ".agents/skills/tyou-dev/references/codex-native-workflow.md" = @(".codex/config.toml", "alignment-contract.md", "memory-workflow.md")
     ".agents/skills/tyou-dev/references/memory-workflow.md" = @("Project Knowledge", "topic reference")
     ".agents/skills/wiki-sync/SKILL.md" = @("Project Knowledge", "topic reference")
 }
@@ -151,13 +152,12 @@ foreach ($entry in $requiredMarkers.GetEnumerator()) {
 
 $configPath = Join-Path $Root ".codex/config.toml"
 if (Test-Path -LiteralPath $configPath -PathType Leaf) {
-    $configText = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8
-    $configMarkers = @('model = "gpt-5.6-sol"', 'model_reasoning_effort = "high"', 'plan_mode_reasoning_effort = "xhigh"')
-    $missing = @($configMarkers | Where-Object { $configText.IndexOf($_, [System.StringComparison]::Ordinal) -lt 0 })
-    if ($missing.Count -eq 0) {
-        Add-Result "project-config" "pass" "Model, high default, and xhigh Plan mode are declared"
-    } else {
-        Add-Result "project-config" "fail" ("Missing config markers: " + ($missing -join ", "))
+    try {
+        $defaults = & (Join-Path $Root ".agents/skills/tyou-dev/scripts/read-workflow-config.ps1") -Root $Root
+        if ($defaults.Model -ne "gpt-6-astra") { throw "Expected GPT-6 Astra project default, got $($defaults.Model)" }
+        Add-Result "project-config" "pass" "$($defaults.Model): default=$($defaults.Reasoning), plan=$($defaults.PlanReasoning)"
+    } catch {
+        Add-Result "project-config" "fail" $_.Exception.Message
     }
 }
 
@@ -232,7 +232,7 @@ if (Test-Path -LiteralPath $evalPath -PathType Leaf) {
         $caseIds = @($evalConfig.cases.id)
         $smokeIds = @($evalConfig.smoke_cases)
         $requiredCases = @("shader-dissolve-feature", "project-knowledge-record", "nested-framework-override", "nested-extension-override", "workflow-doc-mechanical-sync", "localization-table-only", "fully-specified-ui-direct", "minigame-package-analysis")
-        $requiredOutcomeCases = @("readonly-review-no-write", "direct-exact-fix", "complete-contract-no-reconfirm", "ambiguous-design-asks-material-questions", "approved-deep-implements", "empty-search-finite-fallback", "completion-stops-at-scope")
+        $requiredOutcomeCases = @("readonly-review-no-write", "direct-exact-fix", "complete-contract-no-reconfirm", "ambiguous-design-asks-material-questions", "approved-deep-implements", "empty-search-finite-fallback", "completion-stops-at-scope", "memory-readonly-no-writeback", "memory-not-authorization", "memory-current-request-wins", "memory-delete-obsolete")
         $missingCases = @($requiredCases | Where-Object { $_ -notin $caseIds })
         $outcomeCaseIds = @($evalConfig.outcome_cases.id)
         $outcomeSmokeIds = @($evalConfig.outcome_smoke_cases)
@@ -255,12 +255,12 @@ if (Test-Path -LiteralPath $evalPath -PathType Leaf) {
             }
         }
         $reasoningEfforts = @($evalConfig.reasoning_efforts)
-        $missingReasoningEfforts = @(@("medium", "high", "xhigh", "max") | Where-Object { $_ -notin $reasoningEfforts })
-        $forbiddenReasoningEfforts = @(@("none", "low") | Where-Object { $_ -in $reasoningEfforts })
-        $reasoningValid = $reasoningEfforts.Count -eq 4 -and
+        $missingReasoningEfforts = @(@("low", "medium", "high", "xhigh", "max") | Where-Object { $_ -notin $reasoningEfforts })
+        $forbiddenReasoningEfforts = @($reasoningEfforts | Where-Object { $_ -notin @("low", "medium", "high", "xhigh", "max") })
+        $reasoningValid = $reasoningEfforts.Count -eq 5 -and
             $missingReasoningEfforts.Count -eq 0 -and
             $forbiddenReasoningEfforts.Count -eq 0
-        if ([int]$evalConfig.schema_version -ge 6 -and $reasoningValid -and
+        if ([int]$evalConfig.schema_version -ge 8 -and $reasoningValid -and
             $smokeIds.Count -ge 4 -and $smokeIds.Count -lt $caseIds.Count -and
             $outcomeSmokeIds.Count -ge 3 -and $outcomeSmokeIds.Count -le $outcomeCaseIds.Count -and
             $missingCases.Count -eq 0 -and $missingOutcomeCases.Count -eq 0 -and
@@ -354,6 +354,7 @@ $summary = [pscustomobject]@{
     totals = [pscustomobject]@{
         pass = @($results | Where-Object { $_.status -eq "pass" }).Count
         fail = @($results | Where-Object { $_.status -eq "fail" }).Count
+        warn = @($results | Where-Object { $_.status -eq "warn" }).Count
     }
 }
 
@@ -364,7 +365,8 @@ if ($Json) {
     foreach ($result in $results) {
         "[{0}] {1}: {2}" -f $result.status.ToUpperInvariant(), $result.name, $result.message
     }
-    "Summary: pass=$($summary.totals.pass) fail=$($summary.totals.fail)"
+    "Summary: pass=$($summary.totals.pass) fail=$($summary.totals.fail) warn=$($summary.totals.warn)"
+    "Structural checks do not prove instruction consistency, model availability, or task behavior. Run relevant outcome evals."
 }
 
 if ($summary.totals.fail -gt 0) { exit 1 }

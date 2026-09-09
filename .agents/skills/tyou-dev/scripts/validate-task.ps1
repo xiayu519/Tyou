@@ -47,7 +47,7 @@ function Get-RelativePath {
         $candidate = Join-Path $root $candidate
     }
     $full = [System.IO.Path]::GetFullPath($candidate)
-    if (-not $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+    if (-not $full.StartsWith(($root.TrimEnd("\", "/") + [System.IO.Path]::DirectorySeparatorChar), [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "file is outside repository: $Path"
     }
     return $full.Substring($root.Length).TrimStart("\", "/").Replace("\", "/")
@@ -60,7 +60,9 @@ foreach ($file in (Expand-List $Files)) {
         $relative = Get-RelativePath $file
         $full = Join-Path $root $relative
         if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
-            throw "file not found: $relative"
+            # A tracked deletion is still a task change; do not try reading its old contents.
+            & git -C $root ls-files --error-unmatch -- $relative 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $full)) { throw "file not found or not a leaf: $relative" }
         }
         if (-not $relativeFiles.Contains($relative)) { $relativeFiles.Add($relative) }
     } catch {
@@ -90,7 +92,8 @@ if ($GeneratedFiles.Count -gt 0 -or $AllowedRoots.Count -gt 0) {
     }
 }
 
-$runtimeTs = @($relativeFiles | Where-Object { $_ -match "^Client/assets/.+\.ts$" })
+$existingFiles = @($relativeFiles | Where-Object { Test-Path -LiteralPath (Join-Path $root $_) -PathType Leaf })
+$runtimeTs = @($existingFiles | Where-Object { $_ -match "^Client/assets/.+\.ts$" })
 if ($runtimeTs.Count -gt 0) {
     $checker = Join-Path $root ".agents/skills/tyou-dev/scripts/check-cocos-iterable-spread.mjs"
     Invoke-Validation "Cocos iterable spread" {
@@ -100,9 +103,9 @@ if ($runtimeTs.Count -gt 0) {
 }
 
 $skillDirs = @(
-    $relativeFiles |
-        Where-Object { $_ -match "^\.agents/skills/[^/]+/SKILL\.md$" } |
-        ForEach-Object { Split-Path (Join-Path $root $_) -Parent } |
+    $existingFiles |
+        Where-Object { $_ -match "^\.agents/skills/[^/]+/(SKILL\.md|agents/openai\.yaml)$" } |
+        ForEach-Object { Join-Path $root (($_ -split "/")[0..2] -join "/") } |
         Sort-Object -Unique
 )
 if ($skillDirs.Count -gt 0) {
@@ -120,14 +123,12 @@ if ($skillDirs.Count -gt 0) {
 }
 
 $workflowPatterns = @(
-    "^AGENTS\.md$",
-    "/AGENTS\.override\.md$",
+    "(^|/)AGENTS(?:\.override)?\.md$",
     "^\.codex/config\.toml$",
-    "^\.agents/skills/",
-    "^\.codex/memory/",
-    "^Books/AI-Development-Workflow\.md$",
-    "^README\.md$",
-    "^wiki-sync\.yaml$"
+    "^\.agents/skills/[^/]+/(SKILL\.md|agents/openai\.yaml)$",
+    "^\.agents/skills/sdd-explore/references/alignment-contract\.md$",
+    "^\.agents/skills/tyou-dev/(evals/|scripts/(check-codex-workflow|read-workflow-config|validate-task)\.ps1$)",
+    "^\.agents/skills/tyou-dev/references/codex-native-workflow\.md$"
 )
 $needsWorkflowCheck = $false
 foreach ($file in $relativeFiles) {
@@ -162,30 +163,29 @@ if (@($relativeFiles | Where-Object { $_ -in $knowledgeTestInputs }).Count -gt 0
     }
 }
 
-$wikiPatterns = @(
-    "^AGENTS\.md$",
-    "/AGENTS\.override\.md$",
-    "^\.codex/config\.toml$",
-    "^README\.md$",
-    "^Books/",
-    "^\.agents/skills/.+/(SKILL\.md|references/.+\.md)$",
-    "^\.codex/memory/.+\.md$",
-    "^wiki-sync\.yaml$"
-)
-$needsWiki = $false
-foreach ($file in $relativeFiles) {
-    foreach ($pattern in $wikiPatterns) {
-        if ($file -match $pattern) { $needsWiki = $true; break }
+$knowledgeInputs = @($relativeFiles | Where-Object {
+    $_ -match "^\.codex/memory/" -or
+    $_ -match "^\.agents/skills/tyou-dev/(references/memory-workflow\.md|templates/project-knowledge\.md)$"
+})
+if ($knowledgeInputs.Count -gt 0 -and -not $needsWorkflowCheck) {
+    Invoke-Validation "Project Knowledge" {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/scripts/check-project-knowledge.ps1" -Root $root
     }
-    if ($needsWiki) { break }
 }
-if ($needsWiki) {
-    $wikiScript = ".agents/skills/wiki-sync/scripts/wiki-sync.ps1"
-    Invoke-Validation "Wiki scan" {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File $wikiScript scan
+if (@($relativeFiles | Where-Object { $_ -match "/(read-workflow-config\.ps1|read-workflow-config\.test\.ps1)$" }).Count -gt 0) {
+    Invoke-Validation "Workflow config reader tests" {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/tests/read-workflow-config.test.ps1"
     }
-    Invoke-Validation "Wiki diff" {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File $wikiScript diff
+}
+# scan/diff are mapping diagnostics, not semantic document verification.
+if (@($relativeFiles | Where-Object { $_ -match "/(run-codex-outcome-evals\.ps1|codex-outcome-metrics\.test\.ps1)$" }).Count -gt 0) {
+    Invoke-Validation "Outcome event metrics tests" {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/tests/codex-outcome-metrics.test.ps1"
+    }
+}
+if (@($relativeFiles | Where-Object { $_ -in @("wiki-sync.yaml", ".agents/skills/wiki-sync/scripts/wiki-sync.ps1") }).Count -gt 0) {
+    Invoke-Validation "Wiki mapping scan" {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/wiki-sync/scripts/wiki-sync.ps1" scan
     }
 }
 
@@ -220,7 +220,7 @@ foreach ($extension in $extensions) {
 }
 
 $textExtensions = @(".md", ".ts", ".js", ".mjs", ".py", ".json", ".yaml", ".yml", ".ps1")
-foreach ($relative in $relativeFiles) {
+foreach ($relative in $existingFiles) {
     $full = Join-Path $root $relative
     if ([System.IO.Path]::GetExtension($full).ToLowerInvariant() -notin $textExtensions) { continue }
     $lineNumber = 0

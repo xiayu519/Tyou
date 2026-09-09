@@ -21,10 +21,9 @@ description: Tyou 多语言文案/本地化/i18n 工作流 skill。涉及新增�
 ## 复用判断
 
 1. 新增文案前先查询 `TableLocalizationText` 现有行，优先用 `luban_helper.py table get TableLocalizationText` 或更窄的 `row query`。
-2. 如果已有行的 `zh_cn` 和 `en_us` 与目标文案完全一致，直接复用该行 `id/key`，不新建一模一样的行。
-3. 如果已有行语义接近但文本不完全一致，并且候选范围很小、上下文已在手边或 token 成本低，则列出候选 `id/key`、现有文案和差异点，让开发者确认复用旧行还是新建精确文案。
-4. 如果表很大、需要大范围语义比较或会明显消耗上下文，只做完全一致判断，并在回复中说明未做语义近似扫描。
-5. 语义接近的行未经开发者确认不得擅自复用；完全一致的行可以直接复用。
+2. 用户明确指定新 `id/key` 和精确文案时照此执行，保留唯一性校验；近似候选不产生额外确认。
+3. 未指定 key 时，只有双语文本、用途和独立修改预期都一致才复用。文字相同但业务语义不同可以保留独立 key。
+4. 近似文本不擅自替换用户指定文本。只有复用会改变目标语义且现有要求无法判断时，才提必要问题；不为每次修改全表做语义扫描。
 
 ## 禁止
 
@@ -67,5 +66,5 @@ labelNode.getComponent(LocalizeLabel)?.setKey("common_ok");
 
 - 源表存在目标 `key`，且 `zh_cn` / `en_us` 有值。
 - 导表成功，生成的 `schema.ts` 与 `game/*.bin` 只作为导表产物变化。
-- `TableModule.onCreate()` 后 `tyou.i18n` 可通过 `TbTableLocalizationText` 读取文本。
+- `tyou.loadTablesAsync()` 成功后由 `Tyou` 刷新 i18n；确认目标 key 可通过 `tyou.i18n.get()` 读取。
 - 缺 key 时运行时返回 `#key#`，不要用业务代码吞掉这个信号。

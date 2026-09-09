@@ -1,82 +1,64 @@
-# Tyou Project Knowledge 工作流
+# Tyou Project Knowledge 与原生记忆
 
-`.codex/memory/` 是随仓库版本控制的 Tyou Project Knowledge，用于保存跨会话仍有价值、且不能从当前源码和稳定 reference 直接重建的决策与反馈。
+核验日期：2026-09-09。官方资料：[Codex Memories](https://learn.chatgpt.com/docs/customization/memories)、[Astra 上下文管理](https://learn.chatgpt.com/docs/models#experimental-context-management)。
 
-它不是官方 Codex Memories。官方 Memories 位于 Codex home 的 `~/.codex/memories/`，由产品设置和 `/memories` 管理，不把生成状态手工提交到本仓库。必须稳定生效的项目规则写入 AGENTS、skills 或 references，不能只依赖任何 memory。
+## 系统归属与路径
 
-## 读取顺序
+仓库根目录下的 `.codex/memory/` 是 Tyou 开发者自定义的项目记忆系统，本文称为 Project Knowledge。它由项目规则按需检索和维护，随 Git 版本化；放在 `.codex` 下不意味着它就是官方原生记忆，也不会因升级 GPT-6 自动变成官方存储。
 
-只有 Project Knowledge 可能影响当前判断时才读取：
+官方 Codex Memories 位于用户的 `CODEX_HOME/memories/`，默认是 `~/.codex/memories/`，属于产品生成状态。注意仓库相对路径的 `memory` 与用户目录中的 `memories` 不同；维护、精简或删除项目知识条目不授权修改官方记忆内容。[官方存储说明](https://learn.chatgpt.com/docs/customization/memories#local-memory-storage)
 
-1. 先看 `.codex/memory/INDEX.md`。
-2. 根据索引只打开相关的 1-3 条正文。
-3. stale-prone 内容用当前权威来源复核。
+本地项目记忆系统继续保留：索引、按需读取、获授权写入和校验入口均在。精简的是重复模板、空分类占位、`type/status` 状态生命周期和无实质核验的读取写回；不是停用整个自定义系统，也不是将其迁移到官方 Memories。
 
-权威优先级：
+## 职责
 
-1. 源码和当前工具输出。
-2. 当前生效的 AGENTS、专项 skills 与 topic references。
-3. 已核验的官方文档。
-4. `.codex/memory/` Project Knowledge。
-5. 历史 archive、对话摘要和旧报告。
+| 信息 | 所在位置 | 维护方式 |
+| --- | --- | --- |
+| 必须稳定执行的项目规则 | AGENTS / skills / topic reference | 版本化，随授权变更同步 |
+| 当前任务的目标、授权、进度、工具结果 | 对话及宿主 plan/历史/任务笔记 | 优先使用当前宿主提供的能力 |
+| 跨任务自动召回 | 用户 `CODEX_HOME/memories/` 下的官方 Codex Memories | 由产品生成与控制，不手工镜像 |
+| 值得版本化的项目特有决策、非显然问题 | 仓库 `.codex/memory/` 下的自定义 Project Knowledge | 仅有实质价值且写入获授权时维护 |
 
-## 写入时机
+Astra 实验性上下文管理支持同一任务跨上下文窗口记笔记、检索早先消息和工具结果；不等同跨任务 Memories。官方当前说明该实验默认关闭，受客户端、账号及登录方式限制，不能因模型名是 GPT-6 就假定已开启。官方 Memories 也默认关闭，使用与生成可独立控制，通过产品设置或 `/memories` 管理。该目录不依赖任何实验开关，不替用户自动启用它们。
 
-符合以下任一条件且不在“不写入”清单内时，写入对应分类并更新 `INDEX.md`：
+## 读取与冲突
 
-- 可复发坑、非显而易见根因或容易误判的工具行为。
-- 已确认的跨会话工作流或架构决策。
-- 开发者明确纠偏、偏好或协作规则。
-- 后续任务会复用、且包含 Tyou 特有取舍的外部参考；稳定官方链接本身维护在 topic reference，不在 Project Knowledge 再做镜像。
+仅在项目历史取舍可能影响本次判断时检索索引和相关条目，不常驻全文加载，不要求每次任务读记忆，也不以固定篇数限制必要证据。
 
-## Frontmatter
+当前任务的用户要求、授权边界及适用规则决定可做什么；源码、工具输出及对应官方文档决定当前事实。项目记忆、原生记忆和任务摘要仅作线索，不能覆盖当前要求、恢复旧授权或把历史错误变成现行规范。
 
-每条 active Project Knowledge 必须使用：
+发现过期或冲突时：
+
+- 只读任务：忽略错误结论，报告证据；不刷新日期、状态或索引。
+- 已授权的知识维护/相关实施：修正仍有价值的条目，或删除失效、重复、被替代的条目并移除索引链接。不保留 stale/superseded 正文供以后反复召回，不做旧格式兼容。
+- 只是再次读到仍适用的内容，不写回 `last_verified`；该字段记录最近一次实质核验/维护，不是访问时间。
+
+## 写入
+
+只有用户明确要求记录，或当前实施产生已经核验、值得随仓库保存的项目决策/非显然问题时写入。先确认源码或现有 topic reference 不能直接替代它；一般项目 API、路径和官方链接进入对应 reference，不重复建条目。
+
+不保存个人聊天偏好、旧授权、模型默认值、prompt 模板镜像、临时计划、任务完成报告、工具日志、猜测或敏感信息。普通任务完成不自动生成记忆，也不需要声明“本次没有记忆”。
+
+用户的内容授权不替代宿主文件系统权限。官方 `workspace-write` 默认递归保护 `.codex`：有记录/删除授权但宿主不允许写入时，只报告受阻内容，不换路径、改变沙箱或反复重试来绕过保护。使用产品批准机制获得必要权限后再维护；知识维护受阻不应阻断无依赖的业务工作。参见[受保护路径](https://learn.chatgpt.com/docs/agent-approvals-security#protected-paths-in-writable-roots)。
+
+这个限制按路径生效，也会保护仓库里自定义的 `.codex/memory/`；不能据此把项目记忆误认成官方记忆。
+
+## 最小格式
+
+条目直接放在 `.codex/memory/<topic>.md`，索引中每条一行相对链接；没有条目时保留空索引即可，不预建分类目录。
 
 ```yaml
 ---
-type: problem|decision|feedback|reference
-description: 一句话说明何时相关
-status: active|stale|superseded
+description: 何时需要这条项目知识
+source: 仓库相对证据路径、官方链接或 user-confirmed:YYYY-MM-DD
 last_verified: YYYY-MM-DD
-source: user-confirmed|codex-observed|reference-material
 ---
 ```
 
-- `type` 必须与目录一致。
-- `description` 保持一行，供索引和路由使用。
-- `status: stale|superseded` 只能作为历史线索。
-- `last_verified` 使用绝对日期。
+正文简述已核验结论、项目特有原因和证据。无需重复标题模板、状态生命周期或“如何应用”指令。参考 `../templates/project-knowledge.md`。
 
-## 分类
+仅在条目、索引、checker 或其格式变更时运行 `scripts/check-project-knowledge.ps1`；该检查只证明格式、索引和路径有效，不证明内容真实或授权有效。
 
-- `problems/`：可复发坑、根因与正确处理。
-- `decisions/`：已确认的工作流或架构决策。
-- `feedback/`：开发者明确纠偏与偏好。
-- `references/`：无法由稳定 topic reference 替代的外部资料位置、用途与 Tyou 特有取舍；不保存官方链接清单镜像。
+## 独立交接
 
-## 不写入
-
-- 可用 `rg` 从源码得到的函数、路径和代码模式。
-- Git 历史能恢复的最近改动。
-- 当前对话、一次性 TODO、完整日志、验证流水和临时任务状态。
-- 未验证猜测、模型推断或含糊偏好。
-- 已在 AGENTS 或 topic references 清楚表达的重复规则。
-- 密钥、token、账号信息、绝对私有路径或敏感日志。
-
-确需跨会话的临时任务状态写 `.codex/work/<task>.md`，完成后删除。
-
-## Stale 复核
-
-工具行为、命令输出、依赖版本、官方文档、文件路径、函数名、配置项、flag、端口、日期，以及 `last_verified` 早于相关规则或源码变更的结论，使用前必须复核。
-
-- 仍适用：更新 `last_verified`。
-- 已失效：改为 `status: stale`。
-- 被新条目取代：写明替代项并标记 `superseded`。
-- 与权威来源冲突：以更高优先级来源为准。
-
-## INDEX.md
-
-`INDEX.md` 是目录，不是正文：每条 Project Knowledge 一行，只写相对路径和短摘要；目标不超过 80 行、12 KB。接近上限时先合并、缩短或标记旧条目。
-
-新条目优先复用 `.agents/skills/tyou-dev/templates/memory-*.md`。
+先使用原生任务恢复与历史检索。确需独立交接且有写入授权时使用 `.codex/work/<task>.md`，记录未完成工作、证据和需用户决定的事项；恢复时仍以当前要求为准。完成后删除。不要因普通暂停、询问或上下文压缩就额外创建文件。

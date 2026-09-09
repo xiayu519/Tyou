@@ -9,9 +9,9 @@ description: Tyou Cocos Creator 3.8.7 + TypeScript 客户端开发总入口。�
 
 ## 开始任务
 
-1. 根据下表只读取当前任务必要的 1-2 个 reference；专项 skill 已覆盖细节时不要重复加载总入口 reference。
+1. 根据下表从最相关的 reference 起读，按未解决的依赖或疑点扩展；不按固定篇数截断必要上下文，专项 skill 已覆盖的内容不重复加载。
 2. 执行模式需要对齐时完整读取 `sdd-explore/references/alignment-contract.md` 并使用 `sdd-explore`。
-3. Project Knowledge 可能影响判断时先读 `.codex/memory/INDEX.md`，再打开最多 1-3 条正文；stale-prone 事实必须复核。
+3. 只有项目历史取舍可能影响判断时才检索 `.codex/memory/INDEX.md` 及相关条目；规则见 `references/memory-workflow.md`，不在普通收尾自动创建或刷新记忆。
 4. 修改 Codex 工作流时读取 `references/codex-native-workflow.md`；修改 skill metadata 时使用 `skill-creator`，同步文档时使用 `wiki-sync`。
 
 ## 核心约束
@@ -51,4 +51,4 @@ description: Tyou Cocos Creator 3.8.7 + TypeScript 客户端开发总入口。�
 ## 收尾
 
 1. 按根 `AGENTS.md` 与目标 reference 运行本次任务的真实验证；专项 checker 只接收本次明确文件。
-2. 源码或工具行为变化时同步对应 reference；使用过 `.codex/work/<task>.md` 时在任务完成后删除。
+2. 实施直接改变文档事实时同步对应 reference；任务交接与项目知识按根规则处理，简单任务只报告结果和必要验证。

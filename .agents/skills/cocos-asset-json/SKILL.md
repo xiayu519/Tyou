@@ -5,7 +5,7 @@ description: Tyou/Cocos Creator 3.8.7 源资产解析 skill。用于检查、汇
 
 # Cocos Asset JSON
 
-这个 skill 只做 Cocos Creator 源资产结构解析和只读校验。它不替代 `prefab-workflow.md`、`scene-workflow.md`、`resource-api.md` 的编辑规则，也不写项目资源。
+本 skill 的解析脚本只读；这不限制用户已授权的资产编辑任务。编辑时读取对应 `prefab-workflow.md`、`scene-workflow.md` 或 `resource-api.md`，完成编辑后用本 skill 校验。用户只要求检查时不写资源。
 
 ## 快速入口
 
@@ -19,7 +19,7 @@ python .agents/skills/cocos-asset-json/scripts/cocos_asset_json.py asset-index -
 python .agents/skills/cocos-asset-json/scripts/cocos_asset_json.py atlas --plist Client/assets/asset-raw/ui-raw/atlas/foo/foo.plist --meta Client/assets/asset-raw/ui-raw/atlas/foo/foo.plist.meta
 ```
 
-脚本只读，输出 JSON。需要编辑资产时，先读对应 Tyou 参考并按影响范围使用 Direct 或 Planned：Prefab 用 `.agents/skills/tyou-dev/references/prefab-workflow.md`，Scene 用 `.agents/skills/tyou-dev/references/scene-workflow.md`，资源索引用 `.agents/skills/tyou-dev/references/resource-api.md`。编辑后必须重新运行结构与引用校验。
+脚本只读，输出 JSON。需要编辑资产时，先读对应 Tyou 参考并按 `sdd-explore/references/alignment-contract.md` 判断风险和已有授权：Prefab 用 `.agents/skills/tyou-dev/references/prefab-workflow.md`，Scene 用 `.agents/skills/tyou-dev/references/scene-workflow.md`，资源索引用 `.agents/skills/tyou-dev/references/resource-api.md`。编辑后必须重新运行结构与引用校验。
 
 ## 何时读 reference
 

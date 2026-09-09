@@ -13,7 +13,7 @@ description: Tyou 项目文档知识库同步 skill。用于 README、Books、sk
 # 只读覆盖扫描
 powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-sync.ps1 scan
 
-# 只读差异扫描
+# 只读映射缺口扫描（不比较正文语义）
 powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-sync.ps1 diff
 
 # 生成报告属于写操作
@@ -28,14 +28,14 @@ powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-s
 
 ### diff
 
-先查源码或工具实现，再查对应文档，标记新增、删除、过时、冲突和缺少验证。
+脚本 `diff` 只报告映射缺口。正文语义差异需由本 skill 对照源码和文档查明，不能用脚本的 covered 或退出码证明内容同步。
 
 ### sync
 
 在当前任务已授权修改文档时实施受控修正：
 
 1. 以源码和工具实际行为为准。
-2. 工作流变更同时检查 `AGENTS.md`、`**/AGENTS.override.md`、`.codex/config.toml`、`.agents/skills/*`、`.codex/memory/` Project Knowledge、`wiki-sync.yaml`、`README.md` 和 `Books/AI-Development-Workflow.md`；只有官方 Codex 命令审批策略变化时才检查 `.codex/rules/*.rules`。
+2. 根据本次改变的规则或事实定位消费者和相关文档；映射变化才运行覆盖扫描，命令审批策略变化才检查 `.codex/rules/*.rules`。不因普通文档修正展开全仓库核验。
 3. 项目到文档方向先确认差异，不无条件覆盖；文档到项目方向只生成待办，不自动改业务代码。
 4. 报告或备份写入必须满足 `write_enabled` 或显式 `-Write`。
 
@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-s
 
 - 不写敏感信息、绝对私有路径或临时日志到 README/Books。
 - 不把外部通用参考直接写成 Tyou 规则；只记录已验证适用于本项目的结论。
-- 可复发问题、长期决策、明确反馈，或包含 Tyou 特有取舍且无法由稳定 topic reference 替代的外部参考，才进入 `.codex/memory/` Project Knowledge；稳定官方链接清单不重复镜像，官方 Codex Memories 不由本 skill 手工维护。
+- Project Knowledge 按 `tyou-dev/references/memory-workflow.md` 维护；仅存无法由 topic reference 替代的项目知识，不在只读扫描中写回日期，不镜像官方 Codex Memories 或 Astra 任务笔记。
 
 ## 输出
 

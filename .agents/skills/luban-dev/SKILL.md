@@ -1,6 +1,6 @@
 ---
 name: luban-dev
-description: Tyou Luban 配表开发专用指导。涉及新增/修改/删除配置表、Excel/Defines、Luban schema、导表、生成二进制配置、配置访问封装、字段变更安全、配置数据校验时必须使用。触发词：Luban、配表、配置表、Excel、Defines、genBin、导表、Tb、Config、配置数据、字段、枚举、Bean。
+description: Tyou Luban 配表开发专用指导。涉及新增/修改/删除配置表、Excel/Defines、Luban schema、导表、生成二进制配置、配置访问封装、字段变更安全、配置数据校验时必须使用。仅匹配 Tyou 配表上下文；泛泛的 Config、字段、枚举或普通 Excel 不触发。
 ---
 
 # Tyou Luban 配表指导
@@ -69,15 +69,13 @@ python .agents/skills/luban-dev/scripts/luban_helper.py ref TableFollower
 
 ## 执行方式
 
-- 精确数据修正、验证明确且不改变结构：Direct。
-- 新表、跨表数据、字段新增或业务访问联动：Planned。
-- 删除/重命名字段、修改类型/主键、调整导表流程或生成位置：Deep；先查引用、说明兼容与回滚，并得到开发者确认。
+分类与确认统一按 `sdd-explore/references/alignment-contract.md`，本 skill 不另定门槛。提供字段/schema、消费者、生成位置、兼容性和回滚事实；沿用已有授权，不因跨表或多文件重复确认。
 
 ## 操作红线
 
 - 不直接修改 Luban 生成代码和二进制产物，除非明确是重新导表生成结果。
-- 删除字段、改字段名、改主键、改类型属于破坏性变更，必须先查引用并请求确认。
-- 写入配置数据前先读取现有表结构和引用关系；无法确认引用时停止。
+- 删除字段、改字段名、改主键、改类型需要检查引用、兼容与回滚；已有授权不足以覆盖实际影响时，才请求补充确认。
+- 写入前检查目标结构和相关引用；未知引用可能改变兼容性时暂停依赖修改，并继续可独立完成的检查。
 - 导表优先使用项目现有脚本，不手拼新的 Luban 命令。
 
 ## 工作模式
@@ -121,6 +119,8 @@ python .agents/skills/luban-dev/scripts/luban_helper.py ref TableFollower
 ```bat
 Design/tools/genBin.bat
 ```
+
+在 `Design/tools` 工作目录启动 `genBin.bat`，其相对路径依赖该 CWD，末尾 `pause` 需要 stdin/交互处理。自动调用须捕获 dotnet/Luban 错误和产物差异，不能仅把最后一条命令退出码当作导表成功。不要从仓库根直接按相对脚本路径运行，也不要为自动化临时重写生成器。
 
 导表后检查 `.bin`、`.meta`、`schema.ts` 的变化，并确认没有手工修改生成物。
 

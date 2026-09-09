@@ -1,5 +1,5 @@
-# Tyou project defaults. Allowed reasoning is medium/high/xhigh/max; default high, Plan mode xhigh.
-# max is explicit-only for the hardest quality-first tasks or evals; Tyou Deep is a separate risk label.
-model = "gpt-5.6-sol"
+# Shared starting defaults; select effort per task in the client or CLI.
+# Supported efforts and evaluation coverage are declared in evals/evals.json.
+model = "gpt-6-astra"
 model_reasoning_effort = "high"
-plan_mode_reasoning_effort = "xhigh"
+plan_mode_reasoning_effort = "high"

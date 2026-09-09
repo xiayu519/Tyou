@@ -41,13 +41,8 @@
 
 业务代码依赖 `ty-framework`，不要让框架核心反向依赖业务目录。
 
-新增模块不要默认放入 `Client/assets/ty-framework/module/<name>/`，也不要默认修改 `Tyou.ts`。`ty-framework` 是框架层，原则上不允许修改；确需扩展框架时，必须先向开发者说明影响并等待确认。
+新增模块不要默认放入 `Client/assets/ty-framework/module/<name>/`，也不要默认修改 `Tyou.ts`。框架修改遵守根 `AGENTS.md` 的保护规则及 `sdd-explore/references/alignment-contract.md` 的授权判断。
 
 ## 框架保护
 
-任何涉及 `Client/assets/ty-framework/` 的新增、删除、修改，都按框架变更处理：
-
-1. 先说明必要性。
-2. 说明影响范围和后果。
-3. 等开发者确认。
-4. 再实施。
+任何涉及 `Client/assets/ty-framework/` 的新增、删除、修改，都按框架变更分析必要性、调用链和生命周期影响。已有明确授权覆盖这些边界时继续实施；未获授权时先提出证据与业务层替代方案，不将普通业务需求解释为框架写权限。

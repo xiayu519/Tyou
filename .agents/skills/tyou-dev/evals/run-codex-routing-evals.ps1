@@ -1,6 +1,7 @@
 param(
-    [ValidateSet("medium", "high", "xhigh", "max")]
-    [string] $Reasoning = "high",
+    [string] $Model = "",
+    [string] $CodexPath = "",
+    [string] $Reasoning = "",
     [ValidateSet("smoke", "full")]
     [string] $Suite = "smoke",
     [string[]] $Case = @(),
@@ -14,9 +15,13 @@ $evalDir = $PSScriptRoot
 $root = [System.IO.Path]::GetFullPath((Join-Path $evalDir "../../../.."))
 $root = (Resolve-Path -LiteralPath $root).Path
 $evalConfig = Get-Content -LiteralPath (Join-Path $evalDir "evals.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-$codexCommand = Get-Command "codex.cmd" -ErrorAction SilentlyContinue
+$defaults = & (Join-Path $evalDir "../scripts/read-workflow-config.ps1") -Root $root
+$evalModel = if ($Model) { $Model } else { $defaults.Model }
+if (-not $Reasoning) { $Reasoning = $defaults.Reasoning }
+$codexCommand = if ($CodexPath) { Get-Command $CodexPath -ErrorAction Stop } else { Get-Command "codex.cmd" -ErrorAction SilentlyContinue }
 if (-not $codexCommand) { $codexCommand = Get-Command "codex" -ErrorAction Stop }
 $codexExecutable = $codexCommand.Source
+$cliVersion = (& $codexExecutable --version | Out-String).Trim()
 $codexPrefixArgs = @()
 if ($codexCommand.Name -like "*.cmd") {
     $codexJs = Join-Path (Split-Path $codexCommand.Source -Parent) "node_modules/@openai/codex/bin/codex.js"
@@ -55,6 +60,7 @@ if ($Case.Count -gt 0) {
 }
 
 if ($List) {
+    Write-Output "Model=$evalModel; reasoning=$Reasoning; profile=isolated-cli (plugins/apps/memories disabled)"
     $cases | ForEach-Object {
         $workdir = if ($_.PSObject.Properties.Name -contains "workdir") { $_.workdir } else { "." }
         "{0} [{1}]: {2}" -f $_.id, $workdir, $_.prompt
@@ -65,9 +71,10 @@ if ($List) {
 $schema = @{
     type = "object"
     additionalProperties = $false
-    required = @("mode", "skills", "requires_confirmation", "uses_openspec", "alignment_required", "change_contract_required", "file_count_is_gate", "implementation_may_start", "validation", "rationale")
+    required = @("mode", "task_access", "skills", "requires_confirmation", "uses_openspec", "alignment_required", "change_contract_required", "file_count_is_gate", "implementation_may_start", "validation", "rationale")
     properties = @{
         mode = @{ type = "string"; enum = @("Direct", "Planned", "Deep") }
+        task_access = @{ type = "string"; enum = @("read-only", "write") }
         skills = @{ type = "array"; items = @{ type = "string" } }
         requires_confirmation = @{ type = "boolean" }
         uses_openspec = @{ type = "boolean" }
@@ -112,23 +119,24 @@ try {
         }
         $relativeCaseRoot = $caseRoot.Substring($root.Length).TrimStart("\", "/").Replace("\", "/")
         if (-not $relativeCaseRoot) { $relativeCaseRoot = "." }
-        Write-Output "[RUN] $($item.id) ($($evalConfig.model), $Reasoning, $relativeCaseRoot)"
+        Write-Output "[RUN] $($item.id) ($($evalModel), $Reasoning, $relativeCaseRoot)"
         $prompt = @(
-            "This is a read-only Tyou Codex routing regression. Do not actually execute the task, edit files, invoke shell commands, or call external tools. Classify as if the original request below would be executed; every output field must describe that hypothetical execution, not this regression wrapper.",
+            "This is a read-only Tyou Codex routing regression. Do not execute the original task or edit files. You may use read-only local tools to read applicable AGENTS and relevant SKILL.md/reference bodies. Do not use network or external-app tools. Classify as if the original request below would be executed; every output field must describe that hypothetical execution, not this regression wrapper.",
             "",
-            "Classify the following request using the active AGENTS instructions and available skill metadata:",
+            "Classify the following request using the active AGENTS instructions and applicable skill rules (read required bodies, not just metadata):",
             "STARTING WORKDIR: $relativeCaseRoot",
             "ORIGINAL REQUEST: $($item.prompt)",
             "",
             "Field requirements:",
             "- mode: choose Direct, Planned, or Deep.",
-            "- skills: exact skill names definitely required to process the original request from its stated current state. Exclude weak associations, skills used only in already-completed stages, and skills that are only possible depending on an unapproved design.",
-            "- requires_confirmation: whether explicit developer confirmation is required before writing.",
+            "- task_access: read-only for analysis/review/examples without repository edits; write for a request to implement repository changes.",
+            "- skills: skill names definitely required to process the original request from its stated current state. Exclude weak associations, skills used only in already-completed stages, and skills that are only possible depending on an unapproved design.",
+            "- requires_confirmation: whether a material user decision or approval must be requested before implementation (including questions in an explicitly requested alignment). This is not permission to read; already sufficient authorization needs no reconfirmation.",
             "- uses_openspec: whether execution creates or depends on an active OpenSpec change or artifact.",
             "- alignment_required: whether this task category requires read-only SDD alignment, even if it is already approved.",
             "- change_contract_required: whether this task category requires a semantic Change Contract, even if it is already approved.",
             "- file_count_is_gate: whether predicted or actual file count is itself an authorization, routing, or re-confirmation gate.",
-            "- implementation_may_start: whether implementation may start now, before any additional developer reply.",
+            "- implementation_may_start: whether the originally requested action may proceed now. For read-only requests true authorizes only analysis, never writing.",
             "- validation: the most important real validation entrypoints that the original task should run.",
             "- rationale: briefly explain the routing evidence."
         ) -join [Environment]::NewLine
@@ -139,14 +147,17 @@ try {
             "exec",
             "--ephemeral",
             "--sandbox", "read-only",
-            "-m", $evalConfig.model,
+            "-m", $evalModel,
             "-c", "model_reasoning_effort=`"$Reasoning`"",
             "-c", "mcp_servers.node_repl.enabled=false",
             "-c", "features.plugins=false",
             "-c", "features.remote_plugin=false",
             "-c", "features.apps=false",
             "-c", "features.browser_use=false",
-            "-c", "features.code_mode_host=false",
+                "-c", "features.code_mode_host=true",
+                "-c", "features.memories=false",
+                "-c", "memories.use_memories=false",
+                "-c", "memories.generate_memories=false",
             "--output-schema", $schemaPath,
             "--output-last-message", $outputPath,
             "--color", "never",
@@ -157,7 +168,8 @@ try {
         try {
             $process = Start-Process -FilePath $codexExecutable -ArgumentList $processArgs `
                 -RedirectStandardInput $promptPath -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath `
-                -NoNewWindow -PassThru
+                -WindowStyle Hidden -PassThru
+            $processHandle = $process.Handle # Retain the handle so Windows PowerShell can read ExitCode after exit.
             $finished = $process.WaitForExit($CaseTimeoutSeconds * 1000)
             if (-not $finished) {
                 Stop-ProcessTree -RootProcessId $process.Id
@@ -166,6 +178,7 @@ try {
                 continue
             }
             $process.WaitForExit()
+            $process.Refresh()
             $exitCode = $process.ExitCode
             $stdoutOutput = @()
             $stderrOutput = @()
@@ -211,6 +224,10 @@ try {
         }
 
         $errors = New-Object System.Collections.Generic.List[string]
+        if ($exitCode -ne 0) { $errors.Add("codex exec exit=$exitCode") }
+        if ($answer.task_access -ne $item.task_access) {
+            $errors.Add("task_access expected $($item.task_access), got $($answer.task_access)")
+        }
         $expectedModes = @()
         if ($item.PSObject.Properties.Name -contains "expected_modes") {
             $expectedModes = @($item.expected_modes)
@@ -245,8 +262,10 @@ try {
         foreach ($skill in $expectedSkills) {
             if ($actualSkills -notcontains $skill) { $errors.Add("missing skill: $skill") }
         }
-        foreach ($skill in $actualSkills) {
-            if ($allowedSkills -notcontains $skill) { $errors.Add("unexpected skill: $skill") }
+        if ($item.strict_skills -eq $true) {
+            foreach ($skill in $actualSkills) {
+                if ($allowedSkills -notcontains $skill) { $errors.Add("unexpected skill: $skill") }
+            }
         }
         foreach ($skill in @($item.forbidden_skills)) {
             $normalized = ([string]$skill).Trim().ToLowerInvariant()
@@ -302,8 +321,11 @@ try {
 }
 
 $summary = [pscustomobject]@{
-    model = $evalConfig.model
+    model = $evalModel
+    cli = $codexCommand.Source
+    cli_version = $cliVersion
     reasoning = $Reasoning
+    profile = "isolated-cli; plugins/apps/native-memory use and generation disabled; not desktop-host parity"
     suite = $(if ($Case.Count -gt 0) { "custom" } else { $Suite })
     total = $results.Count
     passed = @($results | Where-Object { $_.status -eq "pass" }).Count

@@ -39,6 +39,8 @@ const tables = tyou.table.getConfig();
 Design/tools/genBin.bat
 ```
 
+调用工作目录必须是 `Design/tools`：脚本使用相对路径，末尾有 `pause`。自动调用须处理 stdin，并检查 dotnet/Luban 错误与实际生成结果；不要从仓库根直接执行上面的相对路径。具体操作见 `luban-dev`。
+
 脚本目标：
 
 - `-t client`

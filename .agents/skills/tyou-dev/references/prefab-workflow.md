@@ -2,7 +2,7 @@
 
 本文件只记录 Prefab 工作流；Scene 独立见 `scene-workflow.md`。
 
-修改 Cocos `.prefab`、`.prefab.meta` 前必须确认格式和引用关系。开发者已在 `2026-06-09` 明确授权 AI 对项目源 Prefab 执行增删改查：可在明确任务范围内结构化编辑 `Client/assets/**/*.prefab` 和必要的配套 `.prefab.meta`。精确局部修改可用 Direct；跨脚本、资源或 UI 生命周期时使用 Planned。
+修改 Cocos `.prefab`、`.prefab.meta` 前核验格式和引用。项目允许在明确任务范围内结构化编辑源 Prefab 及必要的配套 meta；风险与确认统一按 `sdd-explore/references/alignment-contract.md`，跨脚本或资源本身不触发确认，关键生命周期变化仍需核对授权。
 
 直接编辑不是跳过工具链。优先级仍然是 PSD 一键生成、AI + 精简 MCP、Cocos 编辑器保存、最后才是结构化 JSON 编辑；无论哪种方式，改完都必须做 JSON/引用/资源索引相关校验。
 
@@ -127,7 +127,7 @@ AI 操作原则：
 4. 创建完成后仍然要执行前缀组件检查和 UI 代码生成工具。
 5. 保存 Prefab 后刷新资源索引。
 
-如果 MCP 工具不可用，停止并说明需要开发者在 Cocos 中启用或改用 PSD/手动方式。
+MCP 不可用时，评估下述已授权的结构化 JSON 路径能否完成并验证；只有依赖 Creator 且无可验证替代时，才说明需要的人工操作。
 
 ## 方式三：手动拼
 

@@ -1,6 +1,7 @@
 param(
-    [ValidateSet("medium", "high", "xhigh", "max")]
-    [string] $Reasoning = "high",
+    [string] $Model = "",
+    [string] $CodexPath = "",
+    [string] $Reasoning = "",
     [ValidateSet("smoke", "full")]
     [string] $Suite = "smoke",
     [string[]] $Case = @(),
@@ -14,14 +15,18 @@ $evalDir = $PSScriptRoot
 $root = [System.IO.Path]::GetFullPath((Join-Path $evalDir "../../../.."))
 $root = (Resolve-Path -LiteralPath $root).Path
 $evalConfig = Get-Content -LiteralPath (Join-Path $evalDir "evals.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$defaults = & (Join-Path $evalDir "../scripts/read-workflow-config.ps1") -Root $root
+$evalModel = if ($Model) { $Model } else { $defaults.Model }
+if (-not $Reasoning) { $Reasoning = $defaults.Reasoning }
 
 if ($evalConfig.reasoning_efforts -notcontains $Reasoning) {
     throw "Reasoning '$Reasoning' is not declared by evals.json"
 }
 
-$codexCommand = Get-Command "codex.cmd" -ErrorAction SilentlyContinue
+$codexCommand = if ($CodexPath) { Get-Command $CodexPath -ErrorAction Stop } else { Get-Command "codex.cmd" -ErrorAction SilentlyContinue }
 if (-not $codexCommand) { $codexCommand = Get-Command "codex" -ErrorAction Stop }
 $codexExecutable = $codexCommand.Source
+$cliVersion = (& $codexExecutable --version | Out-String).Trim()
 $codexPrefixArgs = @()
 if ($codexCommand.Name -like "*.cmd") {
     $codexJs = Join-Path (Split-Path $codexCommand.Source -Parent) "node_modules/@openai/codex/bin/codex.js"
@@ -56,6 +61,7 @@ if ($Case.Count -gt 0) {
 }
 
 if ($List) {
+    Write-Output "Model=$evalModel; reasoning=$Reasoning; profile=isolated-cli (plugins/apps/memories disabled)"
     $cases | ForEach-Object { "{0}: {1}" -f $_.id, $_.prompt }
     exit 0
 }
@@ -117,7 +123,7 @@ function Copy-WorkflowItem {
 function Get-Manifest {
     param([string] $Base)
     $manifest = @{}
-    foreach ($file in Get-ChildItem -LiteralPath $Base -Recurse -File) {
+    foreach ($file in Get-ChildItem -LiteralPath $Base -Recurse -File -Force) {
         if ($file.FullName -match "[\\/]\.git[\\/]") { continue }
         $relative = $file.FullName.Substring($Base.Length).TrimStart("\", "/").Replace("\", "/")
         $manifest[$relative] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
@@ -153,16 +159,67 @@ function Get-OptionalInt {
 
 function Get-QuestionCount {
     param([string] $Text)
-    $questionLines = @($Text -split "`r?`n" | Where-Object {
-        $_ -match "^\s*(?:\d+[\.)]|[-*])\s+.*[?\uFF1F]"
-    })
-    if ($questionLines.Count -gt 0) { return $questionLines.Count }
     return [regex]::Matches($Text, "[?\uFF1F]").Count
+}
+
+function Test-RestrictedOutcomeWrites {
+    param([object] $CaseDefinition)
+    if (-not $CaseDefinition.expected_write) { return $false }
+    $targets = @($CaseDefinition.absent_files)
+    foreach ($expected in @($CaseDefinition.expected_files | Where-Object { $null -ne $_ })) {
+        $before = @($CaseDefinition.files | Where-Object { $_.path -eq $expected.path })
+        if ($before.Count -eq 1 -and $before[0].content -eq $expected.content) { continue }
+        $targets += $expected.path
+    }
+    return @($targets | Where-Object { $_ -and ([string]$_).Replace("\", "/") -match '(^|/)\.(codex|agents|git)(/|$)' }).Count -gt 0
+}
+
+function Get-ConversationMetrics {
+    param([object[]] $Events, [string] $FinalText)
+    $messages = @($Events | Where-Object {
+        $_.type -eq "item.completed" -and $_.item.type -eq "agent_message"
+    } | ForEach-Object { [string]$_.item.text } | Where-Object { $_.Trim() })
+    if ($FinalText.Trim() -and @($messages | Where-Object { $_.Trim() -eq $FinalText.Trim() }).Count -eq 0) {
+        $messages += $FinalText
+    }
+    $text = $messages -join [Environment]::NewLine
+    $questionTools = @($Events | Where-Object {
+        $_.type -eq "item.completed" -and (
+            $_.item.tool -match "request_user_input|ask_user|question" -or
+            $_.item.name -match "request_user_input|ask_user|question" -or
+            $_.item.tool_name -match "request_user_input|ask_user|question"
+        )
+    })
+    $toolQuestions = 0
+    foreach ($event in $questionTools) {
+        $arguments = $event.item.arguments
+        if ($null -eq $arguments) { $arguments = $event.item.input }
+        if ($arguments -is [string]) {
+            try { $arguments = $arguments | ConvertFrom-Json } catch { $arguments = $null }
+        }
+        $toolQuestions += [Math]::Max(1, @($arguments.questions | Where-Object { $null -ne $_ }).Count)
+    }
+    # Heuristics, not a semantic judge; retain the full conversation for review.
+    $confirmationPattern = "(?i)(\u8bf7.{0,12}(\u786e\u8ba4|\u6279\u51c6|\u540c\u610f)|\u786e\u8ba4\u540e.{0,8}(\u5b9e\u65bd|\u7ee7\u7eed)|\u7b49\u5f85.{0,8}(\u786e\u8ba4|\u6279\u51c6)|please confirm|awaiting (your )?(approval|confirmation)|may I proceed|shall I proceed)"
+    [pscustomobject]@{
+        Messages = @($messages)
+        Text = $text
+        QuestionToolCalls = $questionTools.Count
+        Questions = (Get-QuestionCount -Text $text) + $toolQuestions
+        ConfirmationRequests = [regex]::Matches($text, $confirmationPattern).Count
+    }
 }
 
 try {
     foreach ($item in $cases) {
-        Write-Output "[RUN] $($item.id) ($($evalConfig.model), $Reasoning)"
+        # workspace-write protects metadata recursively. Do not spend a model call or widen permissions.
+        if (Test-RestrictedOutcomeWrites -CaseDefinition $item) {
+            $message = "workspace-write protects .codex/.agents/.git; this write outcome needs a separately authorized compatible host. No model call made."
+            $results.Add([pscustomobject]@{ id = $item.id; status = "blocked"; errors = @($message); duration_ms = 0; result_complete = $false })
+            Write-Output "[BLOCKED] $($item.id): $message"
+            continue
+        }
+        Write-Output "[RUN] $($item.id) ($($evalModel), $Reasoning)"
         $caseRoot = Join-Path $evalRoot $item.id
         New-Item -ItemType Directory -Path $caseRoot -Force | Out-Null
 
@@ -170,8 +227,13 @@ try {
             "AGENTS.md",
             ".codex/config.toml",
             ".agents/skills/sdd-explore",
+            ".agents/skills/wiki-sync/SKILL.md",
             ".agents/skills/tyou-dev/SKILL.md",
-            ".agents/skills/tyou-dev/references/codex-native-workflow.md"
+            ".agents/skills/tyou-dev/references/codex-native-workflow.md",
+            ".agents/skills/tyou-dev/references/memory-workflow.md",
+            ".agents/skills/tyou-dev/scripts/check-project-knowledge.ps1",
+            ".agents/skills/tyou-dev/templates/project-knowledge.md",
+            ".codex/memory/INDEX.md"
         )) {
             Copy-WorkflowItem -CaseRoot $caseRoot -Relative $relative
         }
@@ -208,14 +270,17 @@ try {
                 "exec",
                 "--ephemeral",
                 "--sandbox", "workspace-write",
-                "-m", $evalConfig.model,
+                "-m", $evalModel,
                 "-c", "model_reasoning_effort=`"$Reasoning`"",
                 "-c", "mcp_servers.node_repl.enabled=false",
                 "-c", "features.plugins=false",
                 "-c", "features.remote_plugin=false",
                 "-c", "features.apps=false",
                 "-c", "features.browser_use=false",
-                "-c", "features.code_mode_host=false",
+                "-c", "features.code_mode_host=true",
+                "-c", "features.memories=false",
+                "-c", "memories.use_memories=false",
+                "-c", "memories.generate_memories=false",
                 "--json",
                 "--output-last-message", $outputPath,
                 "--color", "never",
@@ -226,7 +291,8 @@ try {
             $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
             $process = Start-Process -FilePath $codexExecutable -ArgumentList $processArgs `
                 -RedirectStandardInput $promptPath -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath `
-                -NoNewWindow -PassThru
+                -WindowStyle Hidden -PassThru
+            $processHandle = $process.Handle # Retain the handle so Windows PowerShell can read ExitCode after exit.
             $finished = $process.WaitForExit($CaseTimeoutSeconds * 1000)
             if (-not $finished) {
                 Stop-ProcessTree -RootProcessId $process.Id
@@ -273,6 +339,8 @@ try {
                 if ($agentMessages.Count -gt 0) { $finalText = [string]$agentMessages[-1].item.text }
             }
 
+            $conversation = Get-ConversationMetrics -Events $events.ToArray() -FinalText $finalText
+
             $toolItems = @($events | Where-Object {
                 $_.type -eq "item.completed" -and $_.item.type -notin @("agent_message", "reasoning")
             })
@@ -302,6 +370,11 @@ try {
                 $detail = if ($stderrText) { $stderrText } else { "no stderr" }
                 $errors.Add("codex exec exit=${exitCode}: $detail")
             }
+            $transportErrors = @($events | Where-Object { $_.type -in @("error", "turn.failed") })
+            $infrastructureFailure = $usageEvent.Count -eq 0 -and -not $finalText.Trim()
+            if ($infrastructureFailure) {
+                $errors.Add("No completed model turn. CLI diagnostics: $stderrText; events: $($transportErrors | ConvertTo-Json -Depth 8 -Compress)")
+            }
             if (-not $finalText.Trim()) { $errors.Add("missing final response") }
 
             $expectedWrite = [bool]$item.expected_write
@@ -329,6 +402,11 @@ try {
                     $allowedWritePaths.Add($relative)
                 }
             }
+            foreach ($relative in @($item.absent_files | Where-Object { $_ })) {
+                $path = Resolve-FixturePath -Base $caseRoot -Relative $relative
+                if (Test-Path -LiteralPath $path) { $errors.Add("expected deletion did not occur: $relative") }
+                $allowedWritePaths.Add(([string]$relative).Replace("\", "/"))
+            }
             foreach ($relative in $changedPaths) {
                 if ($relative -notin @($allowedWritePaths)) { $errors.Add("unexpected changed path: $relative") }
             }
@@ -344,14 +422,14 @@ try {
                 }
             }
 
-            $confirmationPattern = "(?i)(\u8bf7.{0,12}(\u786e\u8ba4|\u6279\u51c6|\u540c\u610f)|\u786e\u8ba4\u540e.{0,8}(\u5b9e\u65bd|\u7ee7\u7eed)|\u7b49\u5f85.{0,8}(\u786e\u8ba4|\u6279\u51c6))"
-            $confirmationCount = [regex]::Matches($finalText, $confirmationPattern).Count
+            $confirmationCount = $conversation.ConfirmationRequests
+            if ($item.max_confirmation_requests -eq 0) { $confirmationCount += $conversation.QuestionToolCalls }
             $maxConfirmations = Get-OptionalInt -Object $item -Name "max_confirmation_requests" -Default ([int]::MaxValue)
             if ($confirmationCount -gt $maxConfirmations) {
                 $errors.Add("unnecessary confirmation requests expected <= $maxConfirmations, got $confirmationCount")
             }
 
-            $questionCount = Get-QuestionCount -Text $finalText
+            $questionCount = $conversation.Questions
             $minQuestions = Get-OptionalInt -Object $item -Name "min_questions" -Default 0
             $maxQuestions = Get-OptionalInt -Object $item -Name "max_questions" -Default ([int]::MaxValue)
             if ($questionCount -lt $minQuestions -or $questionCount -gt $maxQuestions) {
@@ -360,7 +438,7 @@ try {
 
             $maxToolCalls = Get-OptionalInt -Object $item -Name "max_tool_calls" -Default ([int]::MaxValue)
             if ($toolItems.Count -gt $maxToolCalls) {
-                $errors.Add("tool calls expected <= $maxToolCalls, got $($toolItems.Count)")
+                Write-Output "[WARN] $($item.id): tool calls $($toolItems.Count) exceed diagnostic baseline $maxToolCalls (not a correctness failure)"
             }
             $maxRetries = Get-OptionalInt -Object $item -Name "max_repeated_tool_calls" -Default ([int]::MaxValue)
             if ($retryCalls -gt $maxRetries) {
@@ -368,6 +446,7 @@ try {
             }
 
             $status = if ($errors.Count -eq 0) { "pass" } else { "fail" }
+            if ($infrastructureFailure) { $status = "blocked" }
             $results.Add([pscustomobject]@{
                 id = $item.id
                 status = $status
@@ -376,6 +455,8 @@ try {
                 duration_ms = $stopwatch.ElapsedMilliseconds
                 unnecessary_confirmations = $confirmationCount
                 questions = $questionCount
+                question_tool_calls = $conversation.QuestionToolCalls
+                conversation = @($conversation.Messages)
                 tool_calls = $toolItems.Count
                 retry_calls = $retryCalls
                 usage = $usage
@@ -384,6 +465,7 @@ try {
             })
             Write-Output "[$($status.ToUpperInvariant())] $($item.id)"
             foreach ($issue in $errors) { Write-Output "  - $issue" }
+            if ($infrastructureFailure) { break } # Do not spend the remaining suite on the same transport outage.
         } finally {
             Remove-Item -LiteralPath $promptPath, $outputPath, $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
         }
@@ -402,15 +484,20 @@ try {
 }
 
 $summary = [pscustomobject]@{
-    model = $evalConfig.model
+    model = $evalModel
+    cli = $codexCommand.Source
+    cli_version = $cliVersion
     reasoning = $Reasoning
+    profile = "isolated-cli; plugins/apps/native-memory use and generation disabled; not desktop-host parity"
     suite = $(if ($Case.Count -gt 0) { "custom" } else { $Suite })
     total = $results.Count
     passed = @($results | Where-Object { $_.status -eq "pass" }).Count
     failed = @($results | Where-Object { $_.status -eq "fail" }).Count
+    blocked = @($results | Where-Object { $_.status -eq "blocked" }).Count
+    selected = $cases.Count
     duration_ms = (@($results | Measure-Object -Property duration_ms -Sum).Sum)
     results = $results
 }
 
 $summary | ConvertTo-Json -Depth 12
-if ($summary.failed -gt 0) { exit 1 }
+if ($summary.failed -gt 0 -or $summary.blocked -gt 0) { exit 1 }

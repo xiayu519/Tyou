@@ -1,102 +1,77 @@
-# Tyou Codex 开发工作流
+# Tyou 框架 AI 开发工作流（Codex / GPT-6）
 
-本文档描述 Tyou 当前的单人 Codex 工作流。固定使用 `gpt-5.6-sol`，reasoning 仅允许 `medium/high/xhigh/max`，默认 `high`，官方 Plan mode 为 `xhigh`；`max` 只显式用于最难且质量优先的任务或 eval，排除 `none/low`。Tyou 的 Deep 是风险标签，不会自动切换 reasoning。核心是：官方 Codex 原生能力 + 轻量 SDD 对齐 + 批准语义边界实施 + 真实验证。
+当前面向 GPT-6 Astra。模型与 reasoning 默认值在 `.codex/config.toml`；五档使用建议、官方来源和宿主能力限制见 [.agents/skills/tyou-dev/references/codex-native-workflow.md](../.agents/skills/tyou-dev/references/codex-native-workflow.md)。
 
-## 权威入口
+这套工作流是在 Codex 原生能力之上补充 Tyou 的工程约束、领域技能、自定义项目记忆和验证入口，不另建一套对话或任务恢复系统。GPT-6 升级保留这些项目能力，主要清理重复确认、互相冲突的规则和无实际价值的强制步骤。
 
-- `AGENTS.md`：常驻规则、SDD 门槛、红线和验证要求。
-- `**/AGENTS.override.md`：目标目录覆盖规则。
-- `.codex/config.toml`：仓库默认模型与 reasoning。
-- `.agents/skills/sdd-explore/`：只读需求/方案/颗粒度/范围对齐。
-- `.agents/skills/*/SKILL.md`：领域触发、路由和边界。
-- `.agents/skills/**/references/*.md`：渐进加载的领域细节。
-- `.codex/memory/INDEX.md`：版本化 Tyou Project Knowledge，不是官方 Codex Memories。
-- `.codex/work/`：仅用于跨会话、等待人工验证或暂停的临时单文件状态。
-- `wiki-sync.yaml`：文档集合与同步配置。
+项目当前普通任务与 Plan 默认均为 `high`，可按任务选择 `low / medium / high / xhigh / max`。这些档位共用相同授权边界和必要验证，`high` 只是迁移起点，不是已证明的最优档位；实际会话选择可能覆盖项目默认值。
 
-仓库不再保留 OpenSpec changes、archive、specs 或 CLI 配置。仍有长期价值的规则已经收敛到 AGENTS 与 skills/references；Project Knowledge 只保存未来新增且无法由这些稳定规则替代的项目知识。
+## 入口
 
-## 为什么保留轻量 SDD
+- `AGENTS.md`：常驻工程要求与目标目录 override。
+- `.agents/skills/`：领域工作流和按需加载的 topic reference。
+- `sdd-explore/references/alignment-contract.md`：唯一的风险、授权、澄清与重新对齐规则。
+- `.codex/config.toml`：默认模型与 effort；会话/CLI 选择可以覆盖。
+- `.codex/memory/INDEX.md`：Tyou 自定义项目记忆（Project Knowledge）的按需检索索引。
+- `wiki-sync.yaml`：文档集合和映射。
 
-5.6 可以减少机械 spec 展开，但不能知道开发者未表达的偏好、颗粒度和语义边界。工作流保留 spec 的决策价值：先澄清、比较方案、声明允许改变与必须保护的 contracts、获得批准；删除重复 proposal/design/tasks 和全任务 CLI 往返。
+## 日常执行
 
-原则是：保留 Spec 的功能，不恢复 Spec 的仪式。
+先区分只读请求和实施请求，复用同一任务的已有授权。明确且可逆的工作自行完成；只有必须由用户决定的问题或未授权保护边界才暂停依赖部分。新消息默认修正当前目标，状态询问不取消原任务。
 
-## 官方 Codex 特性
+Direct/Planned/Deep 是风险标签，不是 reasoning 或官方 Plan mode。框架保护、Prefab 静态结构、资源释放、Luban 源输入和 Cocos 运行时约束继续生效；领域类型和文件数量不单独产生确认。
 
-Codex 在会话启动时按 CWD 构建一次 AGENTS 指令链；写目标文件前检查路径沿途尚未生效的 AGENTS/override。Skill 初始只暴露 metadata，匹配后才加载 SKILL.md 和最少 reference。
+结果和必要验证完成后停止。小任务无需完整契约报告；复杂实施说明实际语义边界、diff 与验证限制。
 
-官方行为与核验日期见 `.agents/skills/tyou-dev/references/codex-native-workflow.md`。修改 AGENTS、skills 或模型路由前使用 `openai-docs` 重新核验。
+## 自定义项目记忆与 Codex 原生记忆
 
-GPT-5.6 的适配重点不是把提示词变短，而是让每条常驻指令都改变实际行为：保留结果、成功标准、停止条件、权限、证据与真实工程约束，删除同义重复和仪式化过程。示例、流程、风格以及 `must` / `never` 在保护真实不变量时继续使用。迁移按指令组小步修改并跑 eval，不全局引入 `max`、Programmatic Tool Calling、多代理、显式缓存或 persisted reasoning。
+仓库内的 `.codex/memory/` 是开发者自己定义的项目记忆系统，升级后继续使用；并没有被 Codex 原生记忆替换或整体删除。[记忆工作流](../.agents/skills/tyou-dev/references/memory-workflow.md)按职责区分：
 
-## SDD 单一规则源
+| 能力 | 位置与归属 | 用途 |
+| --- | --- | --- |
+| Tyou 自定义项目记忆 / Project Knowledge | 仓库根目录下的 `.codex/memory/`；由项目维护并随 Git 版本化 | 保存项目特有决策、非显然问题及其证据 |
+| 官方 Codex Memories | 用户的 `CODEX_HOME/memories/`，默认 `~/.codex/memories/`；由产品管理 | 跨任务自动召回，使用与生成受产品设置控制 |
+| Astra 任务笔记与历史检索 | 当前任务的宿主状态；不是本仓库的记忆目录 | 帮助同一任务跨上下文窗口继续 |
 
-Direct、Planned、Deep 是 Tyou 风险标签，不是官方 Plan mode。详细门槛、Change Contract 字段、确认规则和 Re-alignment 条件只在 `.agents/skills/sdd-explore/references/alignment-contract.md` 维护。
+注意仓库相对路径 `memory` 与用户目录中的 `memories` 不同。官方将后者视为生成状态，不以手工编辑作为主要管理方式；维护 Tyou 项目记忆不意味着清理官方原生记忆。[官方存储说明](https://learn.chatgpt.com/docs/customization/memories#local-memory-storage)
 
-常驻摘要只有三条：语义明确且边界不变可 Direct；只有会改变结果的需求、验收或设计不确定性才先用 `sdd-explore`，UI/资源/Prefab/Luban 等领域类别本身不是门禁；公共契约、框架、schema/生成规则、工作流语义/路由/强制约束和高回滚成本按 Deep。只修正文案、链接或同步确定事实且不改变规则语义时仍可 Direct。文件数量不是门禁，获批任务可以一次完成；开发者已提供完整或语义等价契约并明确要求实施时不重复确认。
+### 自定义系统保留什么、精简什么
 
-## Skills
+- 保留 `.codex/memory/INDEX.md`、按需检索、获授权的知识维护及只读格式检查器；知识条目平铺为 `.codex/memory/<topic>.md`。
+- 用单一 `project-knowledge.md` 模板替代旧的 decision/feedback/problem/reference 四套模板，不再预建四类空目录。条目只需 `description`、`source`、`last_verified`，不维护 `type/status` 生命周期。
+- 取消每次读取后更新日期、普通收尾强制记录和重复保存聊天/任务状态。精简这些功能不等于删除自定义系统，也不要求启用官方 Memories 才能使用它。
 
-| Skill | 用途 |
-| --- | --- |
-| `sdd-explore` | 只读需求澄清、方案对比、Change Contract 和 Re-alignment |
-| `skill-creator` | 创建或修改 `SKILL.md` / `agents/openai.yaml`，并执行官方 skill 校验 |
-| `game-asset-pipeline` | 纯 Codex imagegen + 本地脚本生成、处理、验证和接入游戏图片素材 |
-| `optimize-minigame-packages` | 分析和优化小游戏首包、分包、Asset Bundle 与渐进加载 |
-| `tyou-dev` | Tyou/Cocos 客户端开发总入口 |
-| `creator-extension-dev` | Creator extension 源码、contributions、build/test |
-| `cocos-asset-json` | Prefab/Scene/meta/asset-index/SpriteAtlas 解析 |
-| `tyou-shader-dev` | Cocos 2D/UI/Sprite/Spine/序列帧 shader |
-| `luban-dev` / `localization-dev` | Luban 源数据、导表和本地化链路 |
-| `wiki-query` / `wiki-sync` | 文档只读查询与受控同步 |
+官方记忆不能代替必须稳定生效的 AGENTS。项目知识也不镜像原生记忆、个人偏好、历史授权或临时进度。只读任务不更新日期、状态或索引。失效/冲突条目在获授权维护时删除，不保存旧版兼容层；无条目时保持空索引。
 
-## 工具化入口
+优先使用宿主任务恢复；确需独立文件交接且有写入授权时才写 `.codex/work/<task>.md`，完成后删除。不为普通暂停创建额外状态。
 
-- 工作流检查：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/scripts/check-codex-workflow.ps1`
-- 路径边界检查：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/scripts/check-change-boundary.ps1 -Files <files> -GeneratedFiles <files> -AllowedRoots <roots>`
-- 按文件验证：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/scripts/validate-task.ps1 -Files <files> -GeneratedFiles <files> -AllowedRoots <roots>`
-- 5.6 smoke 回归（默认）：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-routing-evals.ps1 -Reasoning high`
-- 5.6 full 回归：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-routing-evals.ps1 -Suite full -Reasoning high`
-- 5.6 outcome smoke：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-outcome-evals.ps1 -Reasoning high`
-- 最难代表用例的 `max` eval：对上述 runner 显式传入 `-Reasoning max -Case <id>`，不把 `max` 设为日常默认。
-- Cocos iterable spread：`node .agents/skills/tyou-dev/scripts/check-cocos-iterable-spread.mjs <files>`
-- Project Knowledge CRLF 回归：`powershell -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1`
-- 小游戏包体分析：`node .agents/skills/optimize-minigame-packages/scripts/analyze-package-size.mjs <build-dir> [--main-limit-mb <n> --subpackage-limit-mb <n> --total-limit-mb <n>]`
-- 小游戏分包布局：`node .agents/skills/optimize-minigame-packages/scripts/validate-bundle-layout.mjs <build-dir> [--asset-index <asset-index.json>]`
-- Wiki 扫描：`powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-sync.ps1 scan`
+## 工具入口
 
-`check-change-boundary.ps1` 只检查调用方明确列出的本任务文件是否位于声明的路径边界，并将生成文件单独列示；它不扫描或归因用户其他脏工作区，也不按文件数量授权。公共契约、用户行为和架构变化仍需由 Change Contract 与 review 判断。
+```powershell
+# 工作流结构与模型配置；不证明语义正确
+powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/scripts/check-codex-workflow.ps1
 
-Routing eval 使用真实 `gpt-5.6-sol` 新进程检查模式、确认状态、精确 skill 集合和关键验证入口；`optional_skills` 必须显式声明。Outcome eval 在 `temp/codex-workflow-evals/` 下创建独立嵌套仓库，检查只读任务不写文件、明确任务不多问、完整契约不重复确认、空结果有限 fallback、完成后停止，并记录耗时、工具/重试次数和 CLI 可提供的 token/cache usage；fixture 在 `finally` 中清理。两者都不能替代真实业务验证。
+# 只验证本次文件；模型评测另外显式运行
+powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/scripts/validate-task.ps1 -Files <files>
 
-## 验证原则
+# 默认 smoke；按任务选择模型/effort/case；发布时可选 full
+powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-routing-evals.ps1 -Reasoning high
+powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/evals/run-codex-outcome-evals.ps1 -Reasoning high
 
-1. 真实验证与风险对应：目标测试/构建、静态检查、资源校验、导表或可重复人工步骤。
-2. 路径检查只能证明实际文件位于声明的目录边界，不能证明语义没有漂移；功能测试也不能替代 Change Contract review。
-3. Creator 扩展使用目标 package 的 `npm run build` 或 `npm test`。
-4. AGENTS、skill description、SDD 门槛或 eval 判定逻辑变化时运行 routing 与 outcome smoke；完整矩阵发布或明确要求时才运行 full eval。普通业务任务不支付模型回归成本。
-5. 只读评审或诊断发现文档过期时只报告；实施任务仅同步由本次改动直接影响且位于批准范围内的文档。
-6. 请求结果、必要验证和无法验证项已经交付，且批准范围内没有剩余必做工作时停止，不扩展可选重构。
-7. 最后运行 `git diff --check`，报告批准的语义边界、实际文件/diff、未验证项和剩余风险。
+# 项目知识 checker 的有效/无效格式、索引、路径和只读性回归
+powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/tyou-dev/tests/check-project-knowledge.test.ps1
+```
 
-## Project Knowledge、官方 Memories 与临时状态
+运行时 TS 使用 iterable spread checker；Creator 扩展使用目标 package 实际的测试/构建；源资源使用结构和引用校验；Luban 检查导表错误与真实产物。无法完成 Creator/真机验证时明确说明。
 
-`.codex/memory/` 是随仓库提交的 Tyou Project Knowledge，只在相关时读取索引和 1-3 条正文。可复发问题、长期决策、明确反馈，或包含 Tyou 特有取舍且无法由稳定 topic reference 替代的外部参考才进入该目录；稳定官方链接清单不重复镜像。
+Wiki `scan/diff` 只检查映射覆盖，不能证明正文与源码一致。普通文档修改对照相关事实，不附带全仓扫描。路径 checker 仅辅助 review，不判断授权。
 
-它不是官方 Codex Memories。官方 Memories 位于 Codex home，由产品设置和 `/memories` 管理，不手工提交到本仓库；必须稳定生效的项目规则仍写入 AGENTS、skills 或 references。
+## 回归标准
 
-Change Contract 默认保留在对话和 Codex plan。确需跨会话时写 `.codex/work/<task>.md`，完成后删除；不恢复多文件 spec artifact。
+模型/规则升级覆盖五档参数、已授权工作不重复确认、只读不写、旧记忆不能覆盖当前要求、合理 fallback、任务完成后停止，并包含能暴露领域 skill 冲突的用例。评测不要把题目直接写成标准答案。
 
-## 项目红线摘要
+隔离 outcome fixture 检查文件内容和写入范围，记录全程提问、调用与用量。CLI 测试隔离原生记忆的读取与生成；不改用户的个人记忆设置。环境不支持模型、工具或实验特性时报告实际限制，不能把配置解析或静态检查通过当作行为通过。
 
-- `Client/assets/ty-framework/` 默认只读，修改必须 Deep 并明确确认。
-- UI 固有节点和必需组件写入源 Prefab，普通 UI 默认不用 `Graphics`。
-- 资源走索引与 `tyou.res`，`addRef/decRef` 配对。
-- 不改 Creator `library/`、`temp/`、`build/` 缓存。
-- Luban 修改源 Excel/Defines，通过现有脚本导表，不手改生成 TS 或 `.bin`。
-- 运行时 TypeScript 禁止展开非明确数组 iterable，并对明确文件运行 checker。
+可用 `-CodexPath <已有兼容CLI路径>` 避免误用 PATH 中的旧 CLI。默认测试沙箱保护 `.codex/.agents/.git`；full 中涉及这些目录写入的用例返回 `blocked` 和非零退出码，不计通过。不要为跑绿测试放宽权限或移动目标；普通 smoke 不包含这种权限不可满足的写入。
 
-## 收尾
-
-核对获批语义边界与实际 diff、目标验证、AGENTS/skills/references、README/Books、Project Knowledge 和 Wiki 配置。若使用 `.codex/work/<task>.md`，完成后删除。
+例如 `memory-delete-obsolete` 的目标是临时测试仓库中的自定义 `.codex/memory/`，不是用户的官方 `memories/`。它受阻是因为所在父目录 `.codex` 被沙箱保护，与这套记忆由谁定义无关；不代表项目记忆系统被删除或停用。
