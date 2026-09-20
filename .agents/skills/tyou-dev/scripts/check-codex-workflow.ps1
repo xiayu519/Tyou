@@ -110,7 +110,6 @@ if ($descriptionTotal -le 4000) {
 
 $requiredSddPaths = @(
     ".codex/config.toml",
-    ".agents/skills/tyou-dev/scripts/read-workflow-config.ps1",
     ".agents/skills/sdd-explore/SKILL.md",
     ".agents/skills/sdd-explore/references/alignment-contract.md",
     ".agents/skills/tyou-dev/scripts/check-change-boundary.ps1",
@@ -121,7 +120,7 @@ $requiredSddPaths = @(
 )
 $missingSddPaths = @($requiredSddPaths | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Root $_)) })
 if ($missingSddPaths.Count -eq 0) {
-    Add-Result "workflow-paths" "pass" "Config, SDD contract, checkers, and eval runner are present"
+    Add-Result "workflow-paths" "pass" "SDD contract, checkers, and eval runners are present"
 } else {
     Add-Result "workflow-paths" "fail" ("Missing workflow paths: " + ($missingSddPaths -join ", "))
 }
@@ -131,7 +130,7 @@ $requiredMarkers = [ordered]@{
     "Books/AI-Development-Workflow.md" = @("alignment-contract.md", "Project Knowledge", "Codex Memories", "smoke", "full", "outcome", "topic reference")
     ".agents/skills/sdd-explore/SKILL.md" = @("alignment-contract.md", "Single rule source", "Project Knowledge")
     ".agents/skills/tyou-dev/SKILL.md" = @("alignment-contract.md", "Project Knowledge", "skill-creator")
-    ".agents/skills/tyou-dev/references/codex-native-workflow.md" = @(".codex/config.toml", "alignment-contract.md", "memory-workflow.md")
+    ".agents/skills/tyou-dev/references/codex-native-workflow.md" = @("gpt-5.6-sol", "medium", "high", "xhigh", "alignment-contract.md", "memory-workflow.md")
     ".agents/skills/tyou-dev/references/memory-workflow.md" = @("Project Knowledge", "topic reference")
     ".agents/skills/wiki-sync/SKILL.md" = @("Project Knowledge", "topic reference")
 }
@@ -152,12 +151,15 @@ foreach ($entry in $requiredMarkers.GetEnumerator()) {
 
 $configPath = Join-Path $Root ".codex/config.toml"
 if (Test-Path -LiteralPath $configPath -PathType Leaf) {
-    try {
-        $defaults = & (Join-Path $Root ".agents/skills/tyou-dev/scripts/read-workflow-config.ps1") -Root $Root
-        if ($defaults.Model -ne "gpt-6-astra") { throw "Expected GPT-6 Astra project default, got $($defaults.Model)" }
-        Add-Result "project-config" "pass" "$($defaults.Model): default=$($defaults.Reasoning), plan=$($defaults.PlanReasoning)"
-    } catch {
-        Add-Result "project-config" "fail" $_.Exception.Message
+    $configText = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8
+    $rootConfig = ($configText -split "(?m)^\s*\[", 2)[0]
+    $forcedKeys = @("model", "model_reasoning_effort", "plan_mode_reasoning_effort") | Where-Object {
+        $rootConfig -match ("(?m)^[ \t]*" + [regex]::Escape($_) + "[ \t]*=")
+    }
+    if ($forcedKeys.Count -gt 0) {
+        Add-Result "project-runtime-selection" "fail" ("Repository config forces developer selection: " + ($forcedKeys -join ", "))
+    } else {
+        Add-Result "project-runtime-selection" "pass" "Model and reasoning remain developer-selected in the client or CLI"
     }
 }
 
@@ -255,19 +257,21 @@ if (Test-Path -LiteralPath $evalPath -PathType Leaf) {
             }
         }
         $reasoningEfforts = @($evalConfig.reasoning_efforts)
-        $missingReasoningEfforts = @(@("low", "medium", "high", "xhigh", "max") | Where-Object { $_ -notin $reasoningEfforts })
-        $forbiddenReasoningEfforts = @($reasoningEfforts | Where-Object { $_ -notin @("low", "medium", "high", "xhigh", "max") })
-        $reasoningValid = $reasoningEfforts.Count -eq 5 -and
+        $missingReasoningEfforts = @(@("medium", "high", "xhigh") | Where-Object { $_ -notin $reasoningEfforts })
+        $forbiddenReasoningEfforts = @($reasoningEfforts | Where-Object { $_ -notin @("medium", "high", "xhigh") })
+        $reasoningValid = $reasoningEfforts.Count -eq 3 -and
             $missingReasoningEfforts.Count -eq 0 -and
             $forbiddenReasoningEfforts.Count -eq 0
-        if ([int]$evalConfig.schema_version -ge 8 -and $reasoningValid -and
+        $baselineValid = [string]$evalConfig.baseline_model -eq "gpt-5.6-sol" -and
+            [string]$evalConfig.default_reasoning_effort -eq "medium"
+        if ([int]$evalConfig.schema_version -ge 9 -and $baselineValid -and $reasoningValid -and
             $smokeIds.Count -ge 4 -and $smokeIds.Count -lt $caseIds.Count -and
             $outcomeSmokeIds.Count -ge 3 -and $outcomeSmokeIds.Count -le $outcomeCaseIds.Count -and
             $missingCases.Count -eq 0 -and $missingOutcomeCases.Count -eq 0 -and
             $invalidSmoke.Count -eq 0 -and $invalidOutcomeSmoke.Count -eq 0 -and $invalidSkillCases.Count -eq 0) {
-            Add-Result "eval-profiles" "pass" "Routing smoke=$($smokeIds.Count)/full=$($caseIds.Count), outcome smoke=$($outcomeSmokeIds.Count)/full=$($outcomeCaseIds.Count)"
+            Add-Result "eval-profiles" "pass" "Sol baseline=$($evalConfig.baseline_model)/$($evalConfig.default_reasoning_effort); efforts=$($reasoningEfforts -join ','); routing smoke=$($smokeIds.Count)/full=$($caseIds.Count), outcome smoke=$($outcomeSmokeIds.Count)/full=$($outcomeCaseIds.Count)"
         } else {
-            Add-Result "eval-profiles" "fail" "Invalid schema, smoke/full profiles, skill sets, or missing coverage cases"
+            Add-Result "eval-profiles" "fail" "Invalid Sol baseline, effort set, schema, smoke/full profiles, skill sets, or coverage cases"
         }
     } catch {
         Add-Result "eval-profiles" "fail" "Invalid evals.json: $($_.Exception.Message)"

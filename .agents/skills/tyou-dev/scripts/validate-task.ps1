@@ -127,7 +127,7 @@ $workflowPatterns = @(
     "^\.codex/config\.toml$",
     "^\.agents/skills/[^/]+/(SKILL\.md|agents/openai\.yaml)$",
     "^\.agents/skills/sdd-explore/references/alignment-contract\.md$",
-    "^\.agents/skills/tyou-dev/(evals/|scripts/(check-codex-workflow|read-workflow-config|validate-task)\.ps1$)",
+    "^\.agents/skills/tyou-dev/(evals/|scripts/(check-codex-workflow|validate-task)\.ps1$)",
     "^\.agents/skills/tyou-dev/references/codex-native-workflow\.md$"
 )
 $needsWorkflowCheck = $false
@@ -170,11 +170,6 @@ $knowledgeInputs = @($relativeFiles | Where-Object {
 if ($knowledgeInputs.Count -gt 0 -and -not $needsWorkflowCheck) {
     Invoke-Validation "Project Knowledge" {
         & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/scripts/check-project-knowledge.ps1" -Root $root
-    }
-}
-if (@($relativeFiles | Where-Object { $_ -match "/(read-workflow-config\.ps1|read-workflow-config\.test\.ps1)$" }).Count -gt 0) {
-    Invoke-Validation "Workflow config reader tests" {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File ".agents/skills/tyou-dev/tests/read-workflow-config.test.ps1"
     }
 }
 # scan/diff are mapping diagnostics, not semantic document verification.

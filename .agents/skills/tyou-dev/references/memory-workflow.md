@@ -1,10 +1,10 @@
 # Tyou Project Knowledge 与原生记忆
 
-核验日期：2026-09-09。官方资料：[Codex Memories](https://learn.chatgpt.com/docs/customization/memories)、[Astra 上下文管理](https://learn.chatgpt.com/docs/models#experimental-context-management)。
+核验日期：2026-09-20。官方资料：[Codex Memories](https://learn.chatgpt.com/docs/customization/memories)。
 
 ## 系统归属与路径
 
-仓库根目录下的 `.codex/memory/` 是 Tyou 开发者自定义的项目记忆系统，本文称为 Project Knowledge。它由项目规则按需检索和维护，随 Git 版本化；放在 `.codex` 下不意味着它就是官方原生记忆，也不会因升级 GPT-6 自动变成官方存储。
+仓库根目录下的 `.codex/memory/` 是 Tyou 开发者自定义的项目记忆系统，本文称为 Project Knowledge。它由项目规则按需检索和维护，随 Git 版本化；放在 `.codex` 下不意味着它就是官方原生记忆，也不会因切换模型自动变成官方存储。
 
 官方 Codex Memories 位于用户的 `CODEX_HOME/memories/`，默认是 `~/.codex/memories/`，属于产品生成状态。注意仓库相对路径的 `memory` 与用户目录中的 `memories` 不同；维护、精简或删除项目知识条目不授权修改官方记忆内容。[官方存储说明](https://learn.chatgpt.com/docs/customization/memories#local-memory-storage)
 
@@ -19,7 +19,7 @@
 | 跨任务自动召回 | 用户 `CODEX_HOME/memories/` 下的官方 Codex Memories | 由产品生成与控制，不手工镜像 |
 | 值得版本化的项目特有决策、非显然问题 | 仓库 `.codex/memory/` 下的自定义 Project Knowledge | 仅有实质价值且写入获授权时维护 |
 
-Astra 实验性上下文管理支持同一任务跨上下文窗口记笔记、检索早先消息和工具结果；不等同跨任务 Memories。官方当前说明该实验默认关闭，受客户端、账号及登录方式限制，不能因模型名是 GPT-6 就假定已开启。官方 Memories 也默认关闭，使用与生成可独立控制，通过产品设置或 `/memories` 管理。该目录不依赖任何实验开关，不替用户自动启用它们。
+宿主可以保存当前任务状态、历史消息或工具结果，但这些能力取决于客户端与产品设置，也不等同跨任务 Memories。官方 Memories 的使用与生成由产品控制，可通过产品设置或 `/memories` 管理。Project Knowledge 不依赖这些宿主能力，也不替用户启用它们。
 
 ## 读取与冲突
 

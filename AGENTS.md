@@ -2,14 +2,14 @@
 
 请使用中文写提案和回答；代码标识、命令、路径、API 名称和日志原文保持原样。
 
-本项目是 Cocos Creator 3.8.7 + TypeScript 的 Tyou 客户端框架，面向单人开发。模型与 reasoning 默认值以 `.codex/config.toml` 为准；各档位共享授权边界和工程要求，选择依据见 `tyou-dev/references/codex-native-workflow.md`。项目风险标签不会自动切换模型或 reasoning。
+本项目是 Cocos Creator 3.8.7 + TypeScript 的 Tyou 客户端框架，面向单人开发。当前 Codex 工作流以 `gpt-5.6-sol` 的 `medium/high/xhigh` 为兼容与评测基线，但仓库不强制模型或 reasoning；开发者在客户端或 CLI 自主选择。三档共享授权边界和工程要求，选择依据见 `tyou-dev/references/codex-native-workflow.md`。项目风险标签不会自动切换模型或 reasoning。
 
 ## Codex 原生入口
 
 - Codex 会在会话启动时按当前工作目录构建一次 `AGENTS.md` 指令链。修改目标文件前，主动检查从仓库根到目标目录沿途尚未在当前会话生效的 `AGENTS.md` / `AGENTS.override.md`。
 - 用 skill description 做任务路由；触发后只读取该 skill 的 `SKILL.md` 和当前任务所需的最少 reference。不要预加载全部项目文档。
 - 主题参考位于 `.agents/skills/tyou-dev/references/`。实现事实按源码、当前工具输出和对应官方文档核验；这些证据不授予修改权限。当前用户要求和已批准边界优先于 skill 建议、旧任务摘要及记忆，仍须遵守宿主权限。
-- `.codex/memory/` 只保存不能由源码或 topic reference 替代的项目知识，不镜像官方 Codex Memories、Astra 任务笔记或聊天记录。仅相关时检索；只读任务不更新记忆或文档。记忆不能恢复已撤销授权或覆盖当前要求。
+- `.codex/memory/` 只保存不能由源码或 topic reference 替代的项目知识，不镜像官方 Codex Memories、宿主任务状态或聊天记录。仅相关时检索；只读任务不更新记忆或文档。记忆不能恢复已撤销授权或覆盖当前要求。
 - Codex 工作流、AGENTS 或 skill 触发规则发生变化时，先用 `openai-docs` 核验官方 Codex 特性，再修改项目规则。
 
 ## SDD Alignment Gate

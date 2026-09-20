@@ -26,7 +26,7 @@
 
 - `AGENTS.md`：每次会话必须知道的常驻规则。
 - `**/AGENTS.override.md`：目标目录的覆盖规则。
-- `.codex/config.toml`：仓库默认模型与 reasoning。
+- `.codex/config.toml`：仓库级 Codex 配置；当前不设置模型或 reasoning，选择权留给开发者。
 - `.agents/skills/*/SKILL.md`：精确触发、路由与核心边界。
 - `.agents/skills/**/references/*.md`：领域细节与验证流程。
 - `wiki-sync.yaml`：文档集合、映射、写入开关、备份和脱敏策略。
@@ -45,7 +45,7 @@
 3. 所有 SDD 摘要是否仍指向 `sdd-explore/references/alignment-contract.md`，且没有复制详细规则。
 4. topic references、memory、README/Books 和 `wiki-sync.yaml` 是否仍引用旧流程。
 5. `.agents/skills/tyou-dev/scripts/check-codex-workflow.ps1` 与 change boundary checker 测试是否通过。
-6. 模型、AGENTS、skill description 或 SDD 语义变化时，运行对应行为 eval；模型和 effort 从项目配置读取，报告实际运行环境。
+6. 模型、AGENTS、skill description 或 SDD 语义变化时，运行对应行为 eval；默认评测基线从 `evals/evals.json` 读取，也可显式覆盖，并报告实际运行环境。
 
 详细正文留在 references；SKILL.md 保持路由化；可证明约束尽量进入脚本或测试。
 

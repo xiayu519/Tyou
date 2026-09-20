@@ -12,7 +12,7 @@ Tyou 是面向 Cocos Creator 3.8.7 的 TypeScript 客户端框架，围绕 Cocos
 
 运行时通过全局 `tyou.*` 暴露模块，编辑器侧提供 PSD 还原、UI 脚本生成、资源索引生成和 Luban 配表接入，适合需要快速搭建小游戏/手游客户端框架并重视 UI 生产效率的项目。
 
-本仓库的 AI 辅助开发面向 GPT-6 Astra，使用 Codex 原生 AGENTS/skills/plan、轻量 SDD Change Contract 与按风险选择的真实验证，详见 [框架 AI 开发工作流](Books/AI-Development-Workflow.md)。
+本仓库的 Codex 工作流已适配 `gpt-5.6-sol` 的 `medium/high/xhigh`，不在项目中强制开发者的模型或 reasoning 选择；同时使用原生 AGENTS/skills/plan、轻量 SDD Change Contract 与按风险选择的真实验证，详见 [框架 AI 开发工作流](Books/AI-Development-Workflow.md)。
 
 仓库内的 `.codex/memory/` 是 Tyou 自定义、随 Git 版本化的项目记忆系统，升级后继续保留；它不是 Codex 官方原生记忆目录。两者的位置、职责和维护范围见 [项目记忆与原生记忆](.agents/skills/tyou-dev/references/memory-workflow.md)。
 

@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .agents/skills/wiki-sync/scripts/wiki-s
 
 - 不写敏感信息、绝对私有路径或临时日志到 README/Books。
 - 不把外部通用参考直接写成 Tyou 规则；只记录已验证适用于本项目的结论。
-- Project Knowledge 按 `tyou-dev/references/memory-workflow.md` 维护；仅存无法由 topic reference 替代的项目知识，不在只读扫描中写回日期，不镜像官方 Codex Memories 或 Astra 任务笔记。
+- Project Knowledge 按 `tyou-dev/references/memory-workflow.md` 维护；仅存无法由 topic reference 替代的项目知识，不在只读扫描中写回日期，不镜像官方 Codex Memories 或宿主任务状态。
 
 ## 输出
 

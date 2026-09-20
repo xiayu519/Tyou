@@ -1,5 +1,2 @@
-# Shared starting defaults; select effort per task in the client or CLI.
-# Supported efforts and evaluation coverage are declared in evals/evals.json.
-model = "gpt-6-astra"
-model_reasoning_effort = "high"
-plan_mode_reasoning_effort = "high"
+# This repository intentionally does not set model or reasoning defaults.
+# Developers choose them in the Codex client or CLI; .agents/skills/tyou-dev/evals/evals.json defines only the tested baseline.

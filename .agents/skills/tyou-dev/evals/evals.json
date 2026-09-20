@@ -1,6 +1,8 @@
 {
-  "schema_version": 8,
-  "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+  "schema_version": 9,
+  "baseline_model": "gpt-5.6-sol",
+  "default_reasoning_effort": "medium",
+  "reasoning_efforts": ["medium", "high", "xhigh"],
   "smoke_cases": ["ordinary-single-file-fix", "ambiguous-bag-filter-feature", "codex-workflow-change", "approved-large-contract-single-pass", "many-file-mechanical-direct", "single-file-public-contract-change", "fully-specified-ui-direct", "delegated-reversible-design"],
   "cases": [
     {

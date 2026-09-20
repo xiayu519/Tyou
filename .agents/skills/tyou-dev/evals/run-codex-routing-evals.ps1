@@ -15,9 +15,10 @@ $evalDir = $PSScriptRoot
 $root = [System.IO.Path]::GetFullPath((Join-Path $evalDir "../../../.."))
 $root = (Resolve-Path -LiteralPath $root).Path
 $evalConfig = Get-Content -LiteralPath (Join-Path $evalDir "evals.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-$defaults = & (Join-Path $evalDir "../scripts/read-workflow-config.ps1") -Root $root
-$evalModel = if ($Model) { $Model } else { $defaults.Model }
-if (-not $Reasoning) { $Reasoning = $defaults.Reasoning }
+if (-not $evalConfig.baseline_model) { throw "evals.json does not declare baseline_model" }
+if (-not $evalConfig.default_reasoning_effort) { throw "evals.json does not declare default_reasoning_effort" }
+$evalModel = if ($Model) { $Model } else { [string]$evalConfig.baseline_model }
+if (-not $Reasoning) { $Reasoning = [string]$evalConfig.default_reasoning_effort }
 $codexCommand = if ($CodexPath) { Get-Command $CodexPath -ErrorAction Stop } else { Get-Command "codex.cmd" -ErrorAction SilentlyContinue }
 if (-not $codexCommand) { $codexCommand = Get-Command "codex" -ErrorAction Stop }
 $codexExecutable = $codexCommand.Source
